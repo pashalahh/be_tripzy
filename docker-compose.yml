@@ -1,0 +1,87 @@
+services:
+  # Nama service container database
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: tripzy_postgres_container
+    restart: always
+    environment:
+      # Nilainya diambil dari file .env (satu sumber, tidak ditulis dua kali)
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    ports:
+      # Formatnya > AlamatKomputer:PortKomputer:PortContainer
+      # 127.0.0.1 = HANYA bisa diakses dari komputer/VM itu sendiri (aman).
+      # Jika ditulis "5433:5432" saja, database terbuka ke seluruh jaringan/internet.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Menyimpan data database (path di dalam container HARUS /var/lib/postgresql/data)
+      - postgres_data_volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Service API (NestJS). Hapus bagian ini jika hanya ingin database di Docker
+  # dan menjalankan Nest lewat `npm run start:dev`.
+  api:
+    build: .
+    container_name: tripzy_api_container
+    restart: unless-stopped
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Lokal = development. Di VM isi NODE_ENV=production di file .env
+      NODE_ENV: ${NODE_ENV:-development}
+      DB_HOST: postgres-db   # di dalam Docker, host = nama service, BUKAN localhost
+      DB_PORT: 5432
+      UPLOAD_PRIVATE_DIR: /app/storage/private
+    ports:
+      # Hanya nginx di VM yang boleh menjangkau API; pengguna masuk lewat nginx (HTTPS)
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      # Memakai endpoint /health: 200 = sehat, 503 = database bermasalah
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    volumes:
+      # Dokumen verifikasi Biro tetap ada walaupun container dibuat ulang
+      - uploads_data_volume:/app/storage
+
+  # Server email PALSU untuk development: semua email yang dikirim aplikasi masuk ke sini,
+  # tidak ada yang benar-benar terkirim. Jalankan dengan: docker compose --profile dev up -d
+  # Lihat kotak masuk di http://localhost:8025 . Isi .env: MAIL_HOST=localhost, MAIL_PORT=1025
+  # (jika API ikut berjalan di Docker, pakai MAIL_HOST=mailpit)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: tripzy_mailpit_container
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"   # tampilan web
+      - "127.0.0.1:1025:1025"   # port SMTP
+
+  # Terowongan ngrok: membuat API di laptop/VM bisa diakses lewat alamat https publik.
+  # Jalankan: docker compose --profile ngrok up -d   (butuh NGROK_AUTHTOKEN di .env)
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: tripzy_ngrok_container
+    profiles: ["ngrok"]
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    # Paket gratis: ngrok otomatis memakai domain tetap akunmu (tidak perlu --url)
+    command: ["http", "api:3000"]
+    ports:
+      - "127.0.0.1:4040:4040"   # panel ngrok: melihat semua permintaan yang masuk
+
+volumes:
+  postgres_data_volume:
+  uploads_data_volume:

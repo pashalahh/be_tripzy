@@ -1,0 +1,5 @@
+export enum MessageKind {
+  TEXT = 'TEXT',
+  BOOKING_CONFIRM = 'BOOKING_CONFIRM',
+  ANNOUNCEMENT = 'ANNOUNCEMENT',
+}

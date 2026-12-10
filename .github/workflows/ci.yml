@@ -1,0 +1,53 @@
+# CI Tripzy: setiap push / pull request menjalankan build, tes unit, dan tes e2e dengan PostgreSQL asli.
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tripzy
+          POSTGRES_PASSWORD: tripzy
+          POSTGRES_DB: tripzy_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tripzy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Tes unit
+        run: npm test
+      - name: Tes e2e (PostgreSQL asli)
+        env:
+          E2E_DB_HOST: 127.0.0.1
+          E2E_DB_PORT: 5432
+          E2E_DB_USER: tripzy
+          E2E_DB_PASS: tripzy
+          E2E_DB_NAME: tripzy_test
+        run: npx vitest run test/
+      - name: Uji migrasi pada database kosong
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USERNAME: tripzy
+          DB_PASSWORD: tripzy
+          DB_DATABASE: tripzy_migrate
+        run: |
+          PGPASSWORD=tripzy psql -h 127.0.0.1 -U tripzy -d tripzy_test -c "CREATE DATABASE tripzy_migrate"
+          npm run migration:run

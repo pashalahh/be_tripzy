@@ -1,0 +1,30 @@
+// Jenis notifikasi sesuai Kamus Data v5 Bab 6, ditambah moderasi trip (TRIP_HIDDEN, TRIP_UNHIDDEN) dan balasan ulasan (RATING_REPLY).
+// Fitur laporan (REPORT_UPDATE) sengaja dihapus dari lingkup proyek.
+export enum NotificationType {
+  PAYMENT_PAID = 'PAYMENT_PAID',
+  BOOKING_NEW = 'BOOKING_NEW',
+  BOOKING_EXPIRED = 'BOOKING_EXPIRED',
+  BOOKING_CANCELLED = 'BOOKING_CANCELLED',
+  REFUND_UPDATE = 'REFUND_UPDATE',
+  TRIP_REMINDER = 'TRIP_REMINDER',
+  RATE_REMINDER = 'RATE_REMINDER',
+  REQUEST_NEW = 'REQUEST_NEW',
+  OFFER_NEW = 'OFFER_NEW',
+  OFFER_ACCEPTED = 'OFFER_ACCEPTED',
+  OFFER_REJECTED = 'OFFER_REJECTED',
+  BIRO_VERIFIED = 'BIRO_VERIFIED',
+  BIRO_REJECTED = 'BIRO_REJECTED',
+  CHAT_NEW = 'CHAT_NEW',
+  RATING_REPLY = 'RATING_REPLY',
+  TRIP_HIDDEN = 'TRIP_HIDDEN',
+  TRIP_UNHIDDEN = 'TRIP_UNHIDDEN',
+}
+
+// Halaman tujuan saat notifikasi diklik
+export enum NotificationRefType {
+  BOOKING = 'BOOKING',
+  REQUEST = 'REQUEST',
+  OFFER = 'OFFER',
+  TRIP = 'TRIP',
+  CONVERSATION = 'CONVERSATION',
+}

@@ -1,0 +1,39 @@
+# Pemakaian: database di Neon (online), TIDAK ada container Postgres lokal.
+#   docker compose -f docker-compose.neon.yml up -d --build
+#   + terowongan ngrok:  docker compose -f docker-compose.neon.yml --profile ngrok up -d
+# Isi file .env.neon (salin dari .env.neon.example), BUKAN .env biasa.
+services:
+  api:
+    build: .
+    container_name: tripzy_api_container
+    restart: unless-stopped
+    env_file: .env.neon
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      UPLOAD_PRIVATE_DIR: /app/storage/private
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - uploads_data_volume:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: tripzy_ngrok_container
+    profiles: ["ngrok"]
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file: .env.neon
+    # Paket gratis: ngrok otomatis memakai domain tetap akunmu (tidak perlu --url)
+    command: ["http", "api:3000"]
+    ports:
+      - "127.0.0.1:4040:4040"
+
+volumes:
+  uploads_data_volume:

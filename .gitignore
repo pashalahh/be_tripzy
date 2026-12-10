@@ -1,0 +1,27 @@
+# Rahasia: JANGAN PERNAH di-commit
+.env
+.env.*
+!.env.example
+
+# Hasil build & dependensi
+node_modules/
+dist/
+
+# File unggahan & backup
+storage/
+backups/
+*.sql
+*.sql.gz
+
+# Panduan lokal (tidak ikut di-push)
+PANDUAN-UPDATE.md
+PANDUAN-BOOKING.md
+PANDUAN-DEPLOY-VM.md
+PANDUAN-FITUR-LANJUTAN.md
+PANDUAN-TRIPS.md
+Panduan-Online-Backend-Tripzy.docx
+
+# Lain-lain
+*.log
+.DS_Store
+coverage/

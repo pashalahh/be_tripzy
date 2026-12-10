@@ -1,0 +1,74 @@
+# Compose untuk VM (produksi/staging bersama). Jalankan dari folder proyek:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Hanya nginx (port 80) yang menerima tamu dari luar. Database dan API TIDAK dibuka ke luar:
+# keduanya hanya bisa dijangkau container lain lewat jaringan internal Docker (pakai NAMA service: db, api).
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tripzy_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    # Sengaja TIDAK ada "ports:". Untuk melihat isi database dari VM: docker compose -f docker-compose.prod.yml exec db psql -U <user> <db>
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: tripzy_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Nilai di sini MENIMPA .env: di dalam Docker, database dipanggil dengan nama service "db"
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_SYNCHRONIZE: "false"
+      UPLOAD_PRIVATE_DIR: /app/storage/private
+      TRUST_PROXY_HOPS: 1
+    # Tidak ada "ports:" -> hanya nginx yang boleh menjangkau API (api:3000 di jaringan internal)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - uploads_data:/app/storage
+
+  # "Resepsionis": menerima permintaan dari internet di port 80 lalu meneruskannya ke API
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: tripzy_nginx
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+  # Tampilan web database (opsional). Hanya hidup jika diminta:  docker compose -f docker-compose.prod.yml --profile tools up -d adminer
+  # Sengaja terikat ke 127.0.0.1: dibuka dari laptop lewat SSH tunnel, TIDAK terbuka ke internet.
+  adminer:
+    image: adminer:latest
+    container_name: tripzy_adminer
+    profiles: ["tools"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8282:8080"
+
+volumes:
+  postgres_data:
+  uploads_data:
