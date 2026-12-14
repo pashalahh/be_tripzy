@@ -71,7 +71,11 @@ export class MidtransGatewayService implements OnModuleInit {
 
   // Kunci untuk menghitung/memeriksa signature_key
   private get signingKey(): string {
-    return this.serverKey || MOCK_SERVER_KEY;
+    return (
+      this.config.get<string>('MIDTRANS_SIGNATURE_KEY')?.trim() ||
+      this.serverKey ||
+      MOCK_SERVER_KEY
+    );
   }
 
   onModuleInit() {

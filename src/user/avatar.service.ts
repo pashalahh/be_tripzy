@@ -11,10 +11,12 @@ import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { MAX_AVATAR_BYTES } from '../common/constants/security.constant.js';
 import { detectFileType } from '../common/utils/file-type.util.js';
+import { compressImageBuffer } from '../common/utils/image-compress.util.js';
 
 const MIME_BY_EXT: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 // Foto profil semua role. File disimpan di folder privat; dibuka lewat endpoint yang butuh login.
@@ -64,6 +66,13 @@ export class UserAvatarService {
     if (!user) {
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'User tidak ditemukan');
     }
+    
+    const inputMime = MIME_BY_EXT[`.${detected.ext}`] ?? 'image/jpeg';
+    const processed = await compressImageBuffer(file.buffer, inputMime, {
+      maxWidth: 512,
+      maxHeight: 512,
+      quality: 80,
+    });
 
     const fileName = `${randomUUID()}.${detected.ext}`;
     await mkdir(this.avatarsDir, { recursive: true, mode: 0o700 });

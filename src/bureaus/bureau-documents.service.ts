@@ -16,6 +16,7 @@ import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { MAX_UPLOAD_BYTES } from '../common/constants/security.constant.js';
 import { detectFileType } from '../common/utils/file-type.util.js';
+import { compressImageBuffer } from '../common/utils/image-compress.util.js';
 
 // Maksimal dokumen "LAINNYA" per Biro (jenis lain hanya satu: unggah ulang = menggantikan)
 const MAX_OTHER_DOCS = 5;
@@ -24,6 +25,7 @@ const MIME_BY_EXT: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 // Bentuk dokumen yang dikirim ke client (lokasi file di server TIDAK ikut dikirim)
@@ -108,6 +110,13 @@ export class BureauDocumentsService {
       );
     }
 
+    const inputMime = MIME_BY_EXT[`.${detected.ext}`] ?? 'application/octet-stream';
+    const processed = await compressImageBuffer(file.buffer, inputMime, {
+    maxWidth: 1600,
+    maxHeight: 1600,
+    quality: 85,
+    });
+    
     // Nama file diacak (tidak memakai nama dari client) agar tidak bisa ditebak / ditimpa
     const fileName = `${randomUUID()}.${detected.ext}`;
     await mkdir(this.docsDir, { recursive: true, mode: 0o700 });

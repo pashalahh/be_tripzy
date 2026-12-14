@@ -9,17 +9,19 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { MAX_UPLOAD_BYTES } from '../common/constants/security.constant.js';
 import { detectFileType } from '../common/utils/file-type.util.js';
 import { TripImageType } from './enums/trip-image-type.enum.js';
+import sharp from 'sharp';
 
 const MIME_BY_EXT: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 // Foto yang SUDAH lolos pemeriksaan tetapi BELUM ditulis ke disk
 export interface PreparedTripImage {
   imageType: TripImageType;
   buffer: Buffer;
-  ext: 'jpg' | 'png';
+  ext: 'jpg' | 'png' ;
 }
 
 // Rencana penyimpanan: nama file sudah ditentukan. Dibuat SEBELUM menulis ke database,
@@ -87,8 +89,9 @@ export class TripImageStorageService {
     const written: PlannedTripImage[] = [];
     try {
       for (const image of planned) {
-        await writeFile(join(this.tripsDir, image.fileName), image.buffer, { mode: 0o600 });
-        written.push(image);
+      const compressed = await this.compressTripImage(image.buffer, image.ext);
+      await writeFile(join(this.tripsDir, image.fileName), compressed, { mode: 0o600 });
+      written.push(image);
       }
     } catch (error) {
       await this.removeQuietly(written.map((image) => image.imagePath));
@@ -134,4 +137,19 @@ export class TripImageStorageService {
       mime: MIME_BY_EXT[extname(fileName)] ?? 'application/octet-stream',
     };
   }
+  private async compressTripImage(buffer: Buffer, ext: 'jpg' | 'png'): Promise<Buffer> {
+  try {
+    const pipeline = sharp(buffer)
+      .rotate()
+      .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true });
+
+    return ext === 'png'
+      ? await pipeline.png({ compressionLevel: 8, palette: true }).toBuffer()
+      : await pipeline.jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+  } catch {
+    // Fallback aman jika buffer bukan gambar utuh (misal saat unit test)
+    return buffer;
+  }
 }
+}
+
