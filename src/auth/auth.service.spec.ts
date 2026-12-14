@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
-import bcrypt from 'bcrypt';
 import { vi } from 'vitest';
 import { AuthService } from './auth.service.js';
 import { UserService } from '../user/user.service.js';
@@ -13,6 +12,7 @@ import { LoginLogsService } from '../login-logs/login-logs.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { PasswordResetToken } from './entities/password-reset-token.entity.js';
 import { UserRole } from '../user/enums/user-role.enum.js';
+import { hashSecret } from '../common/security/password-hash.js';
 import { LoginFailReason } from '../login-logs/enums/login-fail-reason.enum.js';
 
 describe('AuthService', () => {
@@ -64,7 +64,13 @@ describe('AuthService', () => {
     confirmPassword: kataSandi,
   };
 
-  // user contoh dengan hash bcrypt sungguhan (cost 4 agar test cepat)
+  // Argon2id sungguhan dihitung SEKALI saja (bukan di setiap tes) supaya test tetap cepat
+  let hashKataSandi: string;
+  beforeAll(async () => {
+    hashKataSandi = await hashSecret(kataSandi);
+  });
+
+  // user contoh dengan hash Argon2id sungguhan
   const buatUser = (overrides = {}) => ({
     id: 'user-1',
     name: 'Rani',
@@ -75,7 +81,7 @@ describe('AuthService', () => {
     city: null,
     province: null,
     bureau: null,
-    passwordHash: bcrypt.hashSync(kataSandi, 4),
+    passwordHash: hashKataSandi,
     ...overrides,
   });
 
@@ -347,7 +353,7 @@ describe('AuthService', () => {
     userService.findByEmail.mockResolvedValue(buatUser());
     resetTokenRepository.findOne.mockResolvedValue({
       id: 'otp-1',
-      otpHash: bcrypt.hashSync('123456', 4),
+      otpHash: await hashSecret('123456'),
       expiresAt: new Date(Date.now() + 60000),
       attempts: 0,
       usedAt: null,
@@ -374,7 +380,7 @@ describe('AuthService', () => {
     userService.findByEmail.mockResolvedValue(buatUser());
     resetTokenRepository.findOne.mockResolvedValue({
       id: 'otp-1',
-      otpHash: bcrypt.hashSync('123456', 4),
+      otpHash: await hashSecret('123456'),
       expiresAt: new Date(Date.now() + 60000),
       attempts: 0,
       usedAt: null,

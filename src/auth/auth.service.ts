@@ -4,7 +4,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, MoreThan, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { randomInt } from 'crypto';
-import bcrypt from 'bcrypt';
 import { RegisterDto } from './dto/register.dto.js';
 import { RegisterBureauDto } from './dto/register-bureau.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -28,10 +27,10 @@ import { UserRole } from '../user/enums/user-role.enum.js';
 import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import {
-  BCRYPT_ROUNDS,
   LOGIN_LOCK_MINUTES,
   LOGIN_MAX_FAILURES,
 } from '../common/constants/security.constant.js';
+import { getDummyHash, hashSecret, verifySecret } from '../common/security/password-hash.js';
 
 // Setelah login, client (Flutter) diarahkan ke halaman sesuai role
 const ROLE_HOME: Record<UserRole, string> = {
@@ -44,10 +43,6 @@ const OTP_EXPIRES_MINUTES = 15;
 const OTP_MAX_ATTEMPTS = 5;
 // Permintaan OTP per akun dibatasi agar OTP tidak bisa dimintakan terus-menerus
 const OTP_MAX_REQUESTS_PER_WINDOW = 3;
-
-// Hash "umpan": dipakai agar waktu proses login SAMA, baik email terdaftar maupun tidak
-// (mencegah penyerang menebak email terdaftar dari kecepatan respons).
-const DUMMY_HASH = bcrypt.hashSync('tripzy-dummy-password', BCRYPT_ROUNDS);
 
 @Injectable()
 export class AuthService {
@@ -139,11 +134,12 @@ export class AuthService {
       );
     }
 
-    // 2. Cek email & password. bcrypt SELALU dijalankan (pakai hash umpan jika email tidak ada).
+    // 2. Cek email & password. Argon2 SELALU dijalankan (pakai hash umpan jika email tidak ada).
     const user = await this.userservice.findByEmailWithPassword(email);
-    const passwordMatch = await bcrypt.compare(
+    // Hash umpan (lihat getDummyHash) dipakai jika email tidak ada: waktu respons tetap sama
+    const passwordMatch = await verifySecret(
+      user?.passwordHash ?? (await getDummyHash()),
       logindto.password,
-      user?.passwordHash ?? DUMMY_HASH,
     );
 
     if (!user || !passwordMatch) {
@@ -278,7 +274,7 @@ export class AuthService {
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'User tidak ditemukan');
     }
 
-    const oldMatch = await bcrypt.compare(dto.oldPassword, user.passwordHash);
+    const oldMatch = await verifySecret(user.passwordHash, dto.oldPassword);
     if (!oldMatch) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -314,9 +310,9 @@ export class AuthService {
     };
 
     if (!user || !user.isActive) {
-      // Tetap menjalankan satu hash bcrypt agar waktu respons sama dengan email yang terdaftar
+      // Tetap menjalankan satu hash Argon2 agar waktu respons sama dengan email yang terdaftar
       // (jika tidak, respons yang jauh lebih cepat membocorkan bahwa email itu tidak ada).
-      await bcrypt.hash('tripzy-dummy-otp', BCRYPT_ROUNDS);
+      await hashSecret('tripzy-dummy-otp');
       return response;
     }
 
@@ -336,7 +332,7 @@ export class AuthService {
     await this.resetTokenRepository.save(
       this.resetTokenRepository.create({
         userId: user.id,
-        otpHash: await bcrypt.hash(otp, BCRYPT_ROUNDS),
+        otpHash: await hashSecret(otp),
         expiresAt: new Date(Date.now() + OTP_EXPIRES_MINUTES * 60 * 1000),
       }),
     );
@@ -392,7 +388,7 @@ export class AuthService {
       );
     }
 
-    const otpMatch = await bcrypt.compare(resetpassworddto.otp, record.otpHash);
+    const otpMatch = await verifySecret(record.otpHash, resetpassworddto.otp);
     if (!otpMatch) {
       record.attempts += 1;
       await this.resetTokenRepository.save(record);
@@ -416,14 +412,14 @@ export class AuthService {
   }
 
   // Menyimpan password baru secara atomik (ACID: semua berhasil atau semua dibatalkan).
-  // Hash bcrypt (lambat, memakai CPU) dihitung SEBELUM transaksi dimulai supaya kunci baris
+  // Hash Argon2 (lambat, memakai CPU) dihitung SEBELUM transaksi dimulai supaya kunci baris
   // tidak ditahan lama. resetTokenId diisi hanya pada alur lupa password.
   private async applyNewPassword(
     userId: string,
     newPassword: string,
     resetTokenId?: string,
   ): Promise<void> {
-    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await hashSecret(newPassword);
 
     await this.dataSource.transaction(async (manager) => {
       if (resetTokenId) {

@@ -8,7 +8,7 @@ export function StrongPassword() {
   return applyDecorators(
     IsNotEmpty({ message: 'Password harus diisi' }),
     IsString({ message: 'Password harus berupa teks' }),
-    // bcrypt hanya membaca 72 byte pertama, jadi dibatasi agar tidak menyesatkan
+    // Batas panjang juga mencegah serangan DoS (password super panjang membebani CPU/memori saat di-hash)
     MaxLength(72, { message: 'Password maksimal 72 karakter' }),
     Matches(PASSWORD_REGEX, { message: PASSWORD_MESSAGE }),
   );

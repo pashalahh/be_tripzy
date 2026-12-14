@@ -28,6 +28,10 @@ const DEFAULT_MESSAGES: Record<string, string> = {
 @Injectable()
 export class TransformResponseInterceptor<T = unknown> implements NestInterceptor<T, StandardResponse<unknown>> {
   intercept(context: ExecutionContext, next: CallHandler,): Observable<StandardResponse<unknown>> {
+    // Interceptor ini khusus respons HTTP. Acknowledgement WebSocket (chat real-time) dikirim apa adanya,
+    // tidak dibungkus { success, message, statusCode, data }.
+    if (context.getType() !== 'http') return next.handle() as Observable<StandardResponse<unknown>>;
+
     // update context
     const httpContext = context.switchToHttp()
     const response = httpContext.getResponse()

@@ -9,7 +9,7 @@ import { RefreshTokensService } from '../refresh-tokens/refresh-tokens.service.j
 import { UserAvatarService } from './avatar.service.js';
 import { Bureau } from '../bureaus/entities/bureau.entity.js';
 import { UserRole } from './enums/user-role.enum.js';
-import bcrypt from 'bcrypt';
+import { hashSecret } from '../common/security/password-hash.js';
 
 describe('UserService', () => {
   let service: UserService;
@@ -78,14 +78,14 @@ describe('UserService', () => {
     );
   });
 
-  it('create: password disimpan sebagai hash bcrypt, bukan teks asli', async () => {
+  it('create: password disimpan sebagai hash Argon2id, bukan teks asli', async () => {
     userRepository.findOneBy.mockResolvedValue(null);
 
     const result = await service.create(dataUser);
 
     const saved = userRepository.save.mock.calls[0][0];
     expect(saved.passwordHash).not.toBe(dataUser.password);
-    expect(saved.passwordHash.startsWith('$2')).toBe(true);
+    expect(saved.passwordHash.startsWith('$argon2id$')).toBe(true);
     expect(result).not.toHaveProperty('passwordHash');
   });
 
@@ -140,11 +140,16 @@ describe('UserService', () => {
 
   // ---------- hapus akun sendiri ----------
   describe('deleteOwnAccount', () => {
+    let hashSandi: string;
+    beforeAll(async () => {
+      hashSandi = await hashSecret('Tripzy#2026');
+    });
+
     const buatUser = (overrides = {}) => ({
       id: 'user-1',
       role: UserRole.WISATAWAN,
       avatarPath: '/uploads/avatars/foto.jpg',
-      passwordHash: bcrypt.hashSync('Tripzy#2026', 4),
+      passwordHash: hashSandi,
       ...overrides,
     });
 

@@ -21,6 +21,17 @@ export class SendMessageDto {
   body: string;
 }
 
+// ---------- Payload event WebSocket ----------
+export class JoinChatDto {
+  @IsUUID('4', { message: 'ID percakapan tidak valid' })
+  conversationId: string;
+}
+
+export class WsSendMessageDto extends SendMessageDto {
+  @IsUUID('4', { message: 'ID percakapan tidak valid' })
+  conversationId: string;
+}
+
 export class MessageQueryDto {
   // Ambil pesan yang lebih lama dari waktu ini (kursor, dari nextBefore respons sebelumnya)
   @IsOptional()

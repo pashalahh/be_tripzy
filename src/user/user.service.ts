@@ -1,7 +1,6 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, FindOptionsWhere, ILike, QueryFailedError, Repository } from 'typeorm';
-import bcrypt from 'bcrypt';
 import { User } from './entities/user.entity.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
@@ -13,7 +12,7 @@ import { UserRole } from './enums/user-role.enum.js';
 import { RefreshTokensService } from '../refresh-tokens/refresh-tokens.service.js';
 import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
-import { BCRYPT_ROUNDS } from '../common/constants/security.constant.js';
+import { hashSecret, verifySecret } from '../common/security/password-hash.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
 
@@ -68,7 +67,7 @@ export class UserService {
       name: createUserDto.name,
       email: createUserDto.email,
       phone: createUserDto.phone,
-      passwordHash: await bcrypt.hash(createUserDto.password, BCRYPT_ROUNDS),
+      passwordHash: await hashSecret(createUserDto.password),
       role: createUserDto.role ?? UserRole.WISATAWAN,
     });
 
@@ -137,7 +136,7 @@ export class UserService {
     this.userRepository.merge(user, rest);
 
     if (password) {
-      user.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      user.passwordHash = await hashSecret(password);
     }
 
     let saved: User;
@@ -207,7 +206,7 @@ export class UserService {
       );
     }
 
-    const passwordMatch = await bcrypt.compare(password, user.passwordHash);
+    const passwordMatch = await verifySecret(user.passwordHash, password);
     if (!passwordMatch) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,

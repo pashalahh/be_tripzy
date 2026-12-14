@@ -7,6 +7,7 @@ import { TransformResponseInterceptor } from './interceptors/transform-response/
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { validationExceptionFactory } from './common/utils/validation-exception.factory.js';
 import { isSwaggerEnabled, setupSwagger } from './swagger.js';
+import { ChatIoAdapter } from './chat/chat-io.adapter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -51,6 +52,9 @@ async function bootstrap() {
   if (swaggerEnabled) {
     setupSwagger(app);
   }
+
+  // WebSocket (Socket.IO) untuk chat real-time, namespace /chat
+  app.useWebSocketAdapter(new ChatIoAdapter(app));
 
   // Saat container dihentikan (docker stop), koneksi database ditutup dengan rapi
   app.enableShutdownHooks();

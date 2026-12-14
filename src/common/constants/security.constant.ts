@@ -1,5 +1,4 @@
-// Biaya hash bcrypt. Makin besar makin aman tetapi makin lambat. 12 = standar saat ini.
-export const BCRYPT_ROUNDS = 12;
+// Parameter hashing (Argon2id) ada di common/security/password-hash.ts
 
 // Batas login gagal berturut-turut untuk satu email (PRD FR-A10)
 export const LOGIN_MAX_FAILURES = 5;

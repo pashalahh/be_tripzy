@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Que
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ChatService } from './chat.service.js';
+import { ChatGateway } from './chat.gateway.js';
 import { MessageQueryDto, SendMessageDto, StartConversationDto } from './dto/chat.dto.js';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
@@ -17,7 +18,10 @@ import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.WISATAWAN, UserRole.BIRO)
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(
+    private readonly chatService: ChatService,
+    private readonly chatGateway: ChatGateway,
+  ) {}
 
   // Hanya Wisatawan yang memulai percakapan (Kamus Data tabel 25)
   @ApiOperation({ summary: 'Mulai (atau buka lagi) percakapan dengan sebuah Biro' })
@@ -50,8 +54,10 @@ export class ChatController {
   @ApiOperation({ summary: 'Kirim pesan' })
   @Post(':id/messages')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  send(@CurrentUser() user: JwtPayload, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendMessageDto) {
-    return this.chatService.send(user.sub, id, dto);
+  async send(@CurrentUser() user: JwtPayload, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendMessageDto) {
+    // Lewat gateway agar pesan dari REST juga langsung dikirim real-time (message:new) ke lawan bicara
+    const message = await this.chatGateway.deliver(user.sub, id, dto);
+    return { id: message.id, kind: message.kind, body: message.body, createdAt: message.createdAt };
   }
 
   @ApiOperation({ summary: 'Tandai percakapan sudah dibaca' })

@@ -131,7 +131,22 @@ export class ChatService {
     };
   }
 
+  // Versi REST lama: mengembalikan bentuk respons yang sama seperti sebelumnya
   async send(userId: string, conversationId: string, dto: SendMessageDto) {
+    const { message } = await this.sendMessage(userId, conversationId, dto);
+    return { id: message.id, kind: message.kind, body: message.body, createdAt: message.createdAt };
+  }
+
+  // Inti pengiriman pesan (dipakai REST dan WebSocket). Semua dalam SATU transaksi:
+  // simpan pesan + perbarui last_message_at + (opsional) buat notifikasi CHAT_NEW.
+  // opts.shouldNotify: dipanggil dengan id penerima; kembalikan false jika penerima sedang
+  // online (sudah menerima pesan langsung lewat WebSocket) sehingga notifikasi tidak perlu dibuat.
+  async sendMessage(
+    userId: string,
+    conversationId: string,
+    dto: SendMessageDto,
+    opts: { shouldNotify?: (recipientId: string) => boolean | Promise<boolean> } = {},
+  ) {
     return await this.dataSource.transaction(async (manager) => {
       // Baris percakapan dikunci: pesan dalam satu percakapan tersimpan berurutan dan tanpa tabrakan
       const { conversation, side } = await this.requireParticipant(manager, conversationId, userId, true);
@@ -146,10 +161,13 @@ export class ChatService {
       // Beri tahu lawan bicara. Notifikasi "pesan baru" yang BELUM dibaca untuk percakapan ini cukup satu,
       // supaya penerima tidak dibanjiri.
       const recipientId = side === 'TOURIST' ? bureau.userId : conversation.touristId;
-      const pending = await manager.query(
-        `SELECT 1 FROM notifications WHERE user_id = $1 AND type = 'CHAT_NEW' AND ref_id = $2 AND is_read = false LIMIT 1`,
-        [recipientId, conversation.id],
-      );
+      const notify = opts.shouldNotify ? await opts.shouldNotify(recipientId) : true;
+      const pending = notify
+        ? await manager.query(
+            `SELECT 1 FROM notifications WHERE user_id = $1 AND type = 'CHAT_NEW' AND ref_id = $2 AND is_read = false LIMIT 1`,
+            [recipientId, conversation.id],
+          )
+        : [{}];
       if (pending.length === 0) {
         const sender = await manager.getRepository(User).findOneBy({ id: userId });
         await this.notifications.create(
@@ -164,16 +182,40 @@ export class ChatService {
           manager,
         );
       }
-      return { id: message.id, kind: message.kind, body: message.body, createdAt: message.createdAt };
+      return {
+        recipientId,
+        message: {
+          id: message.id,
+          conversationId: conversation.id,
+          senderId: userId,
+          kind: message.kind,
+          body: message.body,
+          createdAt: message.createdAt,
+        },
+      };
     });
   }
 
   async markRead(userId: string, conversationId: string) {
-    const { side } = await this.requireParticipant(this.dataSource.manager, conversationId, userId);
-    await this.dataSource
-      .getRepository(Conversation)
-      .update({ id: conversationId }, side === 'TOURIST' ? { touristLastReadAt: () => 'NOW()' } : { bureauLastReadAt: () => 'NOW()' });
+    await this.markReadAt(userId, conversationId);
     return { message: 'Percakapan ditandai sudah dibaca' };
+  }
+
+  // Sama seperti markRead, tetapi mengembalikan waktu baca + id lawan bicara (untuk event WebSocket)
+  async markReadAt(userId: string, conversationId: string) {
+    const { conversation, side } = await this.requireParticipant(this.dataSource.manager, conversationId, userId);
+    const repo = this.dataSource.getRepository(Conversation);
+    await repo.update({ id: conversationId }, side === 'TOURIST' ? { touristLastReadAt: () => 'NOW()' } : { bureauLastReadAt: () => 'NOW()' });
+    const fresh = await repo.findOneByOrFail({ id: conversationId });
+    return {
+      readAt: (side === 'TOURIST' ? fresh.touristLastReadAt : fresh.bureauLastReadAt) as Date,
+      otherUserId: side === 'TOURIST' ? conversation.bureau.userId : conversation.touristId,
+    };
+  }
+
+  // Dipakai gateway saat chat:join. Bukan peserta -> 403, percakapan tidak ada -> 404 (anti-IDOR).
+  async assertParticipant(userId: string, conversationId: string): Promise<void> {
+    await this.requireParticipant(this.dataSource.manager, conversationId, userId);
   }
 
   // ===================== OTOMATIS: konfirmasi setelah pembayaran =====================

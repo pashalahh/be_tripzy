@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "8c5913fe-e3f1-4306-9beb-ecc3402ab42d",
     "name": "Tripzy API",
-    "description": "Koleksi pengujian Tripzy (NestJS + TypeORM + PostgreSQL).\n\nCARA PAKAI:\n1. Di .env isi THROTTLE_ENABLED=false (hanya untuk tes lokal) dan ADMIN_PASSWORD, lalu jalankan server.\n2. Buka tab Variables koleksi ini: pastikan baseUrl benar, isi adminPassword (sama dengan ADMIN_PASSWORD di .env).\n3. Jalankan seluruh koleksi berurutan dengan Collection Runner. Request pertama membuat data uji unik, request berikutnya memakai token dan ID yang tersimpan otomatis, dan folder terakhir membersihkan akun uji.\n4. Request bertanda (PILIH FILE) butuh file dari komputer: buka tab Body, klik Select Files. Jika file belum dipilih, tes terkait otomatis dilewati (skip), bukan gagal.\n5. Untuk uji OTP lewat email: jalankan Mailpit (docker compose --profile dev up -d) lalu buka http://localhost:8025.\n\nCatatan: Collection Runner TIDAK bisa membawa file; jalankan request upload secara manual lewat tombol Send jika ingin menguji unggahan.\n\nCATATAN VERSI PATCH:\n- Semua metode PUT sudah diganti PATCH (users/:id, users/me/avatar, auth/reset-password, categories/:id, destinations/:id, vehicle-types/:id).\n- Folder 10 s.d. 15 ditambah request untuk endpoint yang sebelumnya belum tercakup dan uji PATCH parsial (kirim sebagian kolom, sisanya tidak boleh berubah).\n- Request yang butuh file atau trip terbit akan di-skip otomatis, bukan gagal.\n\n\nFITUR LANJUTAN (folder 16): rekomendasi trip, cuaca, push, chat Wisatawan-Biro, request trip & penawaran (ACC membuat Trip Custom), chatbot/Lens AI, moderasi rating, dan refund otomatis. Rating penuh dan pengingat H-7/H-3/H-1 bergantung pada waktu (trip harus selesai) sehingga diuji otomatis di test/features.e2e.spec.ts, bukan di Postman.\n\nFOLDER 17: pemesanan grup & lengkapi peserta, rundown penawaran (butuh file gambar), balasan ulasan, dashboard Biro/Wisatawan/Admin, pemantau email/push, dan RBAC database (role, permission, penugasan, audit log). Fitur yang bergantung waktu (rating nyata, pengingat) diuji di test/features*.e2e.spec.ts.",
+    "description": "Koleksi pengujian Tripzy (NestJS + TypeORM + PostgreSQL).\n\nCARA PAKAI:\n1. Di .env isi THROTTLE_ENABLED=false (hanya untuk tes lokal) dan ADMIN_PASSWORD, lalu jalankan server.\n2. Buka tab Variables koleksi ini: pastikan baseUrl benar, isi adminPassword (sama dengan ADMIN_PASSWORD di .env).\n3. Jalankan seluruh koleksi berurutan dengan Collection Runner. Request pertama membuat data uji unik, request berikutnya memakai token dan ID yang tersimpan otomatis, dan folder terakhir membersihkan akun uji.\n4. Request bertanda (PILIH FILE) butuh file dari komputer: buka tab Body, klik Select Files. Jika file belum dipilih, tes terkait otomatis dilewati (skip), bukan gagal.\n5. Untuk uji OTP lewat email: jalankan Mailpit (docker compose --profile dev up -d) lalu buka http://localhost:8025.\n\nCatatan: Collection Runner TIDAK bisa membawa file; jalankan request upload secara manual lewat tombol Send jika ingin menguji unggahan.\n\nCATATAN VERSI PATCH:\n- Semua metode PUT sudah diganti PATCH (users/:id, users/me/avatar, auth/reset-password, categories/:id, destinations/:id, vehicle-types/:id).\n- Folder 10 s.d. 15 ditambah request untuk endpoint yang sebelumnya belum tercakup dan uji PATCH parsial (kirim sebagian kolom, sisanya tidak boleh berubah).\n- Request yang butuh file atau trip terbit akan di-skip otomatis, bukan gagal.\n\n\nFITUR LANJUTAN (folder 16): rekomendasi trip, cuaca, push, chat Wisatawan-Biro, request trip & penawaran (ACC membuat Trip Custom), chatbot/Lens AI, moderasi rating, dan refund otomatis. Rating penuh dan pengingat H-7/H-3/H-1 bergantung pada waktu (trip harus selesai) sehingga diuji otomatis di test/features.e2e.spec.ts, bukan di Postman.\n\nFOLDER 17: pemesanan grup & lengkapi peserta, rundown penawaran (butuh file gambar), balasan ulasan, dashboard Biro/Wisatawan/Admin, pemantau email/push, dan RBAC database (role, permission, penugasan, audit log). Fitur yang bergantung waktu (rating nyata, pengingat) diuji di test/features*.e2e.spec.ts.\n\nFOLDER 17A: chat real-time Socket.IO (namespace /chat). Runner hanya menyiapkan data dan mengecek jalur HTTP; uji WebSocket manual mengikuti langkah di deskripsi folder 17A. Hashing password kini Argon2id (tidak mengubah request/response API).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -18619,6 +18619,223 @@
                 {
                   "key": "token",
                   "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "17A. Chat Real-time (Socket.IO)",
+      "description": "CHAT REAL-TIME (Socket.IO, namespace /chat). Postman Collection Runner TIDAK bisa menguji WebSocket, jadi folder ini hanya menyiapkan data dan mengecek jalur HTTP-nya. Uji WebSocket dilakukan manual:\n\n1. Jalankan folder 1-3 dan 16.9 (atau 17A.1 di bawah) agar tokenWisatawan, tokenBiro, dan conversationId terisi. Salin nilainya dari tab Variables.\n2. Postman > New > Socket.IO (bukan WebSocket biasa).\n3. URL: ws://localhost:3000/chat   (di server: wss://DOMAIN/chat). Pada tab Settings pilih Client version v4.\n4. Tab Auth/Handshake: tambahkan  token = <tokenWisatawan>  (atau header Authorization: Bearer <tokenWisatawan>). Klik Connect. Token palsu/akun nonaktif -> connect_error.\n5. Tab Events > Listen: centang  message:new  dan  message:read.\n6. Tab Message, pilih nama event, isi argumen JSON (tipe JSON), centang 'Ack', lalu Send:\n   - chat:join     {\"conversationId\":\"<conversationId>\"}\n   - message:send  {\"conversationId\":\"<conversationId>\",\"body\":\"Halo Biro\"}\n   - message:read  {\"conversationId\":\"<conversationId>\"}\n7. Buka Socket.IO kedua (tab baru) dengan tokenBiro untuk melihat message:new dan message:read diterima lawan bicara.\n\nBalasan (acknowledgement) selalu berbentuk  {\"ok\":true,\"data\":{...}}  atau  {\"ok\":false,\"error\":{\"code\":\"...\",\"message\":\"...\"}}.\nToken access hanya berlaku 15 menit: jika event dibalas UNAUTHORIZED, login ulang lalu sambungkan lagi.",
+      "item": [
+        {
+          "name": "17A.1 Siapkan percakapan untuk uji WebSocket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code = 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Format sukses: success=true & statusCode=201', () => { pm.expect(json.success).to.eql(true); pm.expect(json.statusCode).to.eql(201); });",
+                  "pm.collectionVariables.set('conversationId', json.data.id);",
+                  "pm.test('Waktu respons < 3000 ms', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conversations"
+              ]
+            },
+            "description": "Idempotent. Mengisi variabel conversationId yang dipakai di Postman Socket.IO.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bureauId\": \"{{bureauId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenWisatawan}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17A.2 Jalur Socket.IO terbuka (handshake HTTP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code = 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Server menjawab handshake Engine.IO (berisi sid)', () => { const t = pm.response.text(); pm.expect(t.startsWith('0{')).to.eql(true); pm.expect(t).to.include('\"sid\"'); });",
+                  "pm.test('Waktu respons < 3000 ms', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/socket.io/?EIO=4&transport=polling",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "polling"
+                }
+              ]
+            },
+            "description": "Jika ini gagal di server (404/502), cek blok 'location /socket.io/' di deploy/nginx/default.conf."
+          }
+        },
+        {
+          "name": "17A.3 Kirim pesan lewat REST (diteruskan real-time)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code = 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Format sukses: success=true & statusCode=201', () => { pm.expect(json.success).to.eql(true); pm.expect(json.statusCode).to.eql(201); });",
+                  "pm.test('Respons berisi id dan body', () => { pm.expect(json.data).to.have.property('id'); pm.expect(json.data.body).to.eql('Halo dari REST'); });",
+                  "pm.test('Waktu respons < 3000 ms', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversationId}}",
+                "messages"
+              ]
+            },
+            "description": "Jika Postman Socket.IO milik Biro sudah join ke percakapan ini, event message:new akan muncul seketika.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Halo dari REST\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenWisatawan}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17A.4 Pesan 1001 karakter ditolak",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code = 400', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Format error', () => { pm.expect(json.success).to.eql(false); pm.expect(json).to.have.property('errorCode'); });",
+                  "pm.test('Waktu respons < 3000 ms', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversationId}}",
+                "messages"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenWisatawan}}",
                   "type": "string"
                 }
               ]

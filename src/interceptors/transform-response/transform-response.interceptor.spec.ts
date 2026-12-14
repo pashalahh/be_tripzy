@@ -3,8 +3,9 @@ import { lastValueFrom, of } from 'rxjs';
 import { TransformResponseInterceptor } from './transform-response.interceptor.js';
 
 // Context palsu: hanya berisi method dan status code
-function buatContext(method: string, statusCode = 200): ExecutionContext {
+function buatContext(method: string, statusCode = 200, type = 'http'): ExecutionContext {
   return {
+    getType: () => type,
     switchToHttp: () => ({
       getResponse: () => ({ statusCode }),
       getRequest: () => ({ method }),
@@ -22,6 +23,12 @@ describe('TransformResponseInterceptor', () => {
 
   it('should be defined', () => {
     expect(new TransformResponseInterceptor()).toBeDefined();
+  });
+
+  it('WebSocket (chat real-time): balasan dikirim apa adanya, tidak dibungkus', async () => {
+    const ack = { ok: true, data: { id: 'm-1' } };
+    const result = await lastValueFrom(interceptor.intercept(buatContext('GET', 200, 'ws'), buatHandler(ack)));
+    expect(result).toBe(ack);
   });
 
   it('membungkus data biasa dengan pesan default sesuai HTTP method', async () => {
