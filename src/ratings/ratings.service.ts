@@ -7,7 +7,7 @@ import { AdminRatingQueryDto } from './dto/admin-rating-query.dto.js';
 import { Booking } from '../bookings/entities/booking.entity.js';
 import { BookingStatus } from '../bookings/enums/booking.enums.js';
 import { Trip } from '../trips/entities/trip.entity.js';
-import { TripStatus } from '../trips/enums/trip-status.enum.js';
+import { PUBLIC_DETAIL_STATUSES, TripStatus } from '../trips/enums/trip-status.enum.js';
 import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { rethrowDbError } from '../common/utils/db-error.util.js';
@@ -18,6 +18,8 @@ import { AbilityService } from '../rbac/ability.service.js';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { NotificationRefType, NotificationType } from '../notifications/enums/notification-type.enum.js';
+import { UserRole } from '../user/enums/user-role.enum.js';
+import { VerificationStatus } from '../bureaus/enums/verification-status.enum.js';
 
 export interface RatingSummary {
   average: number;
@@ -85,7 +87,27 @@ export class RatingsService {
   }
 
   // ===================== PUBLIK: ulasan sebuah trip =====================
-  async listForTrip(tripId: string, query: PaginationQueryDto) {
+  async listForTrip(tripId: string, query: PaginationQueryDto, requester?: JwtPayload) {
+    const trip = await this.dataSource.getRepository(Trip).findOne({
+      where: { id: tripId },
+      relations: { bureau: { user: true } },
+    });
+    const isAdmin = requester?.role === UserRole.ADMIN;
+    const isOwnerBureau = requester?.role === UserRole.BIRO && trip?.bureau?.userId === requester.sub;
+    const isCustomOwner = !!trip?.isCustom && trip.ownerUserId === requester?.sub;
+    const isPublic =
+      !!trip &&
+      !trip.isCustom &&
+      !trip.isHidden &&
+      [...PUBLIC_DETAIL_STATUSES, TripStatus.COMPLETED].includes(trip.status) &&
+      trip.bureau?.verificationStatus === VerificationStatus.VERIFIED &&
+      trip.bureau?.user?.isActive === true;
+
+    if (!trip || (!isAdmin && !isOwnerBureau && !isCustomOwner && !isPublic)) {
+      throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Trip tidak ditemukan');
+    }
+
+    const { skip, take } = toSkipTake(query);
     const [rows, total] = await this.ratingRepository
       .createQueryBuilder('r')
       .innerJoinAndSelect('r.booking', 'b')
@@ -93,8 +115,8 @@ export class RatingsService {
       .where('b.tripId = :tripId AND r.isHidden = false', { tripId })
       .orderBy('r.createdAt', 'DESC')
       .addOrderBy('r.id', 'ASC')
-      .skip(toSkipTake(query).skip)
-      .take(toSkipTake(query).take)
+      .skip(skip)
+      .take(take)
       .getManyAndCount();
 
     const summary = (await this.summaryForTrips([tripId])).get(tripId) ?? { average: 0, count: 0 };
@@ -126,7 +148,10 @@ export class RatingsService {
       `SELECT b.trip_id, ROUND(AVG(r.score)::numeric, 2) AS average, COUNT(*)::int AS count
          FROM ratings r
          JOIN bookings b ON b.id = r.booking_id
-        WHERE r.is_hidden = false AND r.deleted_at IS NULL AND b.trip_id = ANY($1::uuid[])
+         JOIN users u ON u.id = b.user_id
+        WHERE r.is_hidden = false AND r.deleted_at IS NULL
+          AND b.deleted_at IS NULL AND u.deleted_at IS NULL
+          AND b.trip_id = ANY($1::uuid[])
         GROUP BY b.trip_id`,
       [tripIds],
     );
@@ -136,6 +161,7 @@ export class RatingsService {
 
   // ===================== BIRO: ulasan untuk trip-trip miliknya =====================
   async listForBureau(bureauId: string, query: PaginationQueryDto) {
+    const { skip, take } = toSkipTake(query);
     const [rows, total] = await this.ratingRepository
       .createQueryBuilder('r')
       .innerJoinAndSelect('r.booking', 'b')
@@ -144,19 +170,23 @@ export class RatingsService {
       .where('t.bureauId = :bureauId AND r.isHidden = false', { bureauId })
       .orderBy('r.createdAt', 'DESC')
       .addOrderBy('r.id', 'ASC')
-      .skip(toSkipTake(query).skip)
-      .take(toSkipTake(query).take)
+      .skip(skip)
+      .take(take)
       .getManyAndCount();
 
     const [stat]: { average: string | null; count: number }[] = await this.dataSource.query(
       `SELECT ROUND(AVG(r.score)::numeric, 2) AS average, COUNT(*)::int AS count
-         FROM ratings r JOIN bookings b ON b.id = r.booking_id JOIN trips t ON t.id = b.trip_id
-        WHERE t.bureau_id = $1 AND r.is_hidden = false AND r.deleted_at IS NULL`,
+         FROM ratings r
+         JOIN bookings b ON b.id = r.booking_id
+         JOIN users u ON u.id = b.user_id
+         JOIN trips t ON t.id = b.trip_id
+        WHERE t.bureau_id = $1 AND r.is_hidden = false AND r.deleted_at IS NULL
+          AND b.deleted_at IS NULL AND u.deleted_at IS NULL AND t.deleted_at IS NULL`,
       [bureauId],
     );
 
     return {
-      summary: { average: stat.average ? Number(stat.average) : 0, count: stat.count },
+      summary: { average: stat?.average ? Number(stat.average) : 0, count: stat?.count ?? 0 },
       ...paginate(
         rows.map((r) => ({
           id: r.id,
@@ -245,9 +275,11 @@ export class RatingsService {
   async adminList(query: AdminRatingQueryDto) {
     const qb = this.ratingRepository
       .createQueryBuilder('r')
+      .withDeleted()
       .innerJoinAndSelect('r.booking', 'b')
       .innerJoinAndSelect('b.user', 'u')
       .innerJoinAndSelect('b.trip', 't')
+      .where('r.deletedAt IS NULL')
       .orderBy('r.createdAt', 'DESC')
       .addOrderBy('r.id', 'ASC');
 

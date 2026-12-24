@@ -39,6 +39,7 @@ services:
       DB_HOST: postgres-db   # di dalam Docker, host = nama service, BUKAN localhost
       DB_PORT: 5432
       UPLOAD_PRIVATE_DIR: /app/storage/private
+      FIREBASE_SERVICE_ACCOUNT_PATH: /app/secrets/firebase-key.json
     ports:
       # Hanya nginx di VM yang boleh menjangkau API; pengguna masuk lewat nginx (HTTPS)
       - "127.0.0.1:3000:3000"
@@ -51,7 +52,8 @@ services:
       start_period: 40s
     volumes:
       # Dokumen verifikasi Biro tetap ada walaupun container dibuat ulang
-      - uploads_data_volume:/app/storage
+      - uploads_data_volume:/app/storage/private
+      - ./secrets/firebase-key.json:/app/secrets/firebase-key.json:ro
 
   # Server email PALSU untuk development: semua email yang dikirim aplikasi masuk ke sini,
   # tidak ada yang benar-benar terkirim. Jalankan dengan: docker compose --profile dev up -d

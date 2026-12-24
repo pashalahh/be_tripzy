@@ -8,6 +8,7 @@ node_modules/
 dist/
 
 # File unggahan & backup
+secrets/
 storage/
 backups/
 *.sql
@@ -25,3 +26,7 @@ Panduan-Online-Backend-Tripzy.docx
 *.log
 .DS_Store
 coverage/
+klaster*.txt
+export_src_*.txt
+pribadi-be/
+*.tsbuildinfo

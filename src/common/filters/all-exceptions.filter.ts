@@ -10,7 +10,7 @@ import {
   DEFAULT_ERROR_CODE,
   ErrorCode,
 } from '../constants/error-code.constant.js';
-import type { FieldError } from '../exceptions/app.exception.js';
+import { AppException, type FieldError } from '../exceptions/app.exception.js';
 
 // Bentuk SEMUA respons error (dipasangkan dengan TransformResponseInterceptor untuk respons sukses)
 export interface ErrorResponse {
@@ -31,17 +31,24 @@ interface HttpResponseLike {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Exception');
 
+  // Menangkap seluruh error pada permintaan HTTP, mencatat detail error 5xx ke log,
+  // dan mengembalikan body JSON error dengan format terstandar.
   catch(exception: unknown, host: ArgumentsHost) {
+    if (typeof host.getType === 'function' && host.getType() !== 'http') {
+      throw exception;
+    }
+
     const context = host.switchToHttp();
     const response = context.getResponse<HttpResponseLike>();
     const request = context.getRequest<{ url: string; method: string }>();
+    // Hapus query string agar parameter sensitif tidak ikut tercatat di respons error maupun log
+    const cleanPath = (request.url ?? '/').split('?')[0];
 
-    const body = this.buildBody(exception, request.url);
+    const body = this.buildBody(exception, cleanPath);
 
-    // Error 5xx = salah di server. Detailnya hanya masuk log, TIDAK dikirim ke client.
     if (body.statusCode >= 500) {
       this.logger.error(
-        `${request.method} ${request.url}`,
+        `${request.method} ${cleanPath}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
@@ -49,6 +56,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(body.statusCode).json(body);
   }
 
+  // Membentuk payload ErrorResponse dari berbagai jenis exception tanpa membocorkan detail internal 5xx
   buildBody(exception: unknown, path: string): ErrorResponse {
     const timestamp = new Date().toISOString();
 
@@ -75,6 +83,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
         } else if (typeof detail.message === 'string') {
           message = detail.message;
         }
+      }
+
+      // Samarkan pesan internal dari HttpException 5xx yang bukan AppException buatan aplikasi
+      if (statusCode >= 500 && !(exception instanceof AppException)) {
+        message = 'Terjadi kesalahan pada server';
+        errors = undefined;
       }
 
       if (statusCode === HttpStatus.TOO_MANY_REQUESTS && !errorCode) {

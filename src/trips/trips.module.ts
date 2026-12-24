@@ -5,6 +5,7 @@ import { BureauTripsController } from './bureau-trips.controller.js';
 import { AdminTripsController } from './admin-trips.controller.js';
 import { TripsService } from './trips.service.js';
 import { BureauTripsService } from './bureau-trips.service.js';
+import { BureauTripImagesService } from './bureau-trip-images.service.js'; // <-- BARU: import di sini
 import { AdminTripsService } from './admin-trips.service.js';
 import { TripViewService } from './trip-view.service.js';
 import { RecommendationsService } from './recommendations.service.js';
@@ -23,22 +24,22 @@ import { WeatherModule } from '../weather/weather.module.js';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Trip, TripCategory, TripImage, TripPickupPoint, PackageBenefit]),
-    BureausModule, // BureausService (dipakai VerifiedBureauGuard dan untuk mencari profil Biro)
-    NotificationsModule, // notifikasi ke Biro saat trip disembunyikan
-    RatingsModule, // rating rata-rata untuk rekomendasi
-    WeatherModule, // cuaca saat berangkat untuk rekomendasi
+    BureausModule,
+    NotificationsModule,
+    RatingsModule,
+    WeatherModule,
   ],
   controllers: [TripsController, BureauTripsController, AdminTripsController],
   providers: [
     TripsService,
     BureauTripsService,
+    BureauTripImagesService, 
     AdminTripsService,
     TripViewService,
     RecommendationsService,
     TripSeatsService,
     TripImageStorageService,
   ],
-  // Modul Booking nanti membutuhkan ini untuk menghitung kursi
   exports: [TripSeatsService, RecommendationsService],
 })
 export class TripsModule {}

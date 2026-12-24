@@ -15,6 +15,7 @@ import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
+import { todayWib } from '../common/utils/wib-date.util.js';
 
 // Trip untuk WISATAWAN: lihat daftar (cari, filter, urut) dan buka detail (PRD FR-W02, FR-W05).
 @Injectable()
@@ -73,7 +74,12 @@ export class TripsService {
     if (query.dateTo) {
       qb.andWhere('trip.departureDate <= :dateTo', { dateTo: query.dateTo });
     }
+    if (query.dateFrom || query.dateTo) {
+      qb.andWhere('trip.returnDate >= trip.departureDate'); // validasi logika tanggal
+    }
 
+    // ---- hanya tampilkan trip yang masih menerima pendaftar ----
+    qb.andWhere('trip.registrationCloseDate >= :today', { today: todayWib() }) 
     // ---- urut (id ikut diurutkan agar halaman tidak "melompat" saat nilai urut sama) ----
     this.applySort(qb, query.sort);
 
@@ -187,11 +193,11 @@ export class TripsService {
     const bureau = trip.bureau;
     if (requester.role === UserRole.BIRO && bureau?.userId === requester.sub) return true;
 
-    // Pemilik Trip Custom (Wisatawan yang memilih penawaran) boleh melihat tripnya
     if (trip.isCustom) return trip.ownerUserId === requester.sub;
 
+    const viewableStatuses = [...PUBLIC_DETAIL_STATUSES, TripStatus.COMPLETED];
     return (
-      PUBLIC_DETAIL_STATUSES.includes(trip.status) &&
+      viewableStatuses.includes(trip.status) &&
       !trip.isHidden &&
       bureau?.verificationStatus === VerificationStatus.VERIFIED &&
       bureau?.user?.isActive === true

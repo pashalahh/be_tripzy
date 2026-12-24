@@ -10,6 +10,7 @@ import { addDaysWib, todayWib } from '../common/utils/wib-date.util.js';
 
 const REMINDER_FIRST_HOUR_WIB = 6;
 const REMINDER_LAST_HOUR_WIB = 21;
+const REMINDER_BATCH_LIMIT = 200;
 
 const formatDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -17,15 +18,10 @@ const formatDate = (date: string) =>
 const hourWib = (now: Date) =>
   Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(now)) % 24;
 
-// Siklus hidup trip berjalan OTOMATIS (tanpa Biro perlu menekan tombol):
-//   PUBLISHED --(lewat batas pendaftaran)--> CLOSED --(lewat tanggal pulang)--> COMPLETED
-// ditambah pengingat H-7 / H-3 / H-1 untuk peserta yang sudah membayar.
-//
-// Setiap langkah = SATU transaksi: perubahan status dan notifikasinya berhasil bersama atau dibatalkan
-// bersama. FOR UPDATE SKIP LOCKED membuat beberapa salinan aplikasi aman dijalankan bersamaan.
 @Injectable()
 export class TripLifecycleService {
   private readonly logger = new Logger(TripLifecycleService.name);
+  private isRunning = false;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -36,59 +32,71 @@ export class TripLifecycleService {
   @Cron('*/30 * * * *')
   async handleCron(): Promise<void> {
     if (String(this.config.get('SCHEDULER_ENABLED') ?? 'true') === 'false') return;
+    if (this.isRunning) return;
 
-    // Tiap langkah dibungkus sendiri: kegagalan satu langkah tidak menghentikan langkah lain
-    for (const [name, step] of [
-      ['tutup pendaftaran', () => this.closeDueRegistrations()],
-      ['trip selesai', () => this.completeFinishedTrips()],
-      ['pengingat', () => this.sendDueReminders()],
-    ] as const) {
-      try {
-        const count = await step();
-        if (count > 0) this.logger.log(`${name}: ${count} diproses`);
-      } catch (error) {
-        this.logger.error(`Penjadwal "${name}" gagal`, error instanceof Error ? error.stack : String(error));
+    this.isRunning = true;
+    try {
+      for (const [name, step] of [
+        ['tutup pendaftaran', () => this.closeDueRegistrations()],
+        ['trip selesai', () => this.completeFinishedTrips()],
+        ['pengingat', () => this.sendDueReminders()],
+      ] as const) {
+        try {
+          const count = await step();
+          if (count > 0) this.logger.log(`${name}: ${count} diproses`);
+        } catch (error) {
+          this.logger.error(`Penjadwal "${name}" gagal`, error instanceof Error ? error.stack : String(error));
+        }
       }
+    } finally {
+      this.isRunning = false;
     }
   }
 
-  // PUBLISHED -> CLOSED saat batas pendaftaran lewat. (Pemesanan memang sudah ditolak setelah batas itu;
-  // ini merapikan status supaya daftar trip dan dashboard Biro akurat.)
   async closeDueRegistrations(limit = 200, today = todayWib()): Promise<number> {
-    const rows = returningRows<{ id: string }>(await this.dataSource.query(
-      `UPDATE trips SET status = 'CLOSED', updated_at = NOW()
-        WHERE id IN (
-          SELECT id FROM trips
-           WHERE status = 'PUBLISHED' AND registration_close_date < $1::date AND deleted_at IS NULL
-           ORDER BY registration_close_date ASC
-           LIMIT $2
-           FOR UPDATE SKIP LOCKED)
-      RETURNING id`,
-      [today, limit],
-    ));
+    const rows = returningRows<{ id: string }>(
+      await this.dataSource.query(
+        `UPDATE trips SET status = 'CLOSED', updated_at = NOW()
+          WHERE id IN (
+            SELECT id FROM trips
+             WHERE status = 'PUBLISHED' AND registration_close_date < $1::date AND deleted_at IS NULL
+             ORDER BY registration_close_date ASC
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED)
+        RETURNING id`,
+        [today, limit],
+      ),
+    );
     return rows.length;
   }
 
-  // PUBLISHED/CLOSED -> COMPLETED setelah tanggal pulang. Peserta yang sudah membayar diminta menilai.
   async completeFinishedTrips(limit = 100, today = todayWib()): Promise<number> {
     return await this.dataSource.transaction(async (manager) => {
-      const trips = returningRows<{ id: string; title: string }>(await manager.query(
-        `UPDATE trips SET status = 'COMPLETED', updated_at = NOW()
-          WHERE id IN (
-            SELECT id FROM trips
-             WHERE status IN ('PUBLISHED', 'CLOSED') AND return_date < $1::date AND deleted_at IS NULL
-             ORDER BY return_date ASC
-             LIMIT $2
-             FOR UPDATE SKIP LOCKED)
-        RETURNING id, title`,
-        [today, limit],
-      ));
+      const trips = returningRows<{ id: string; title: string }>(
+        await manager.query(
+          `UPDATE trips SET status = 'COMPLETED', updated_at = NOW()
+            WHERE id IN (
+              SELECT id FROM trips
+               WHERE status IN ('PUBLISHED', 'CLOSED') AND return_date < $1::date AND deleted_at IS NULL
+               ORDER BY return_date ASC
+               LIMIT $2
+               FOR UPDATE SKIP LOCKED)
+          RETURNING id, title`,
+          [today, limit],
+        ),
+      );
       if (trips.length === 0) return 0;
 
       const titles = new Map(trips.map((trip) => [trip.id, trip.title]));
       const bookings: { id: string; user_id: string; trip_id: string }[] = await manager.query(
-        `SELECT id, user_id, trip_id FROM bookings
-          WHERE trip_id = ANY($1::uuid[]) AND status = 'PAID' AND deleted_at IS NULL`,
+        `SELECT b.id, b.user_id, b.trip_id
+           FROM bookings b
+           JOIN users u ON u.id = b.user_id
+          WHERE b.trip_id = ANY($1::uuid[])
+            AND b.status = 'PAID'
+            AND b.deleted_at IS NULL
+            AND u.is_active = TRUE
+            AND u.deleted_at IS NULL`,
         [trips.map((trip) => trip.id)],
       );
 
@@ -109,9 +117,6 @@ export class TripLifecycleService {
     });
   }
 
-  // Pengingat H-7, H-3, H-1. Hanya dikirim pada jam wajar (06.00-21.59 WIB). Pengingat yang sama tidak
-  // pernah terkirim dua kali: UNIQUE (booking, jenis) di reminder_logs, dan pencatatan + notifikasi
-  // satu transaksi (jika notifikasi gagal dibuat, catatan ikut batal dan dicoba lagi pada putaran berikut).
   async sendDueReminders(now = new Date()): Promise<number> {
     const hour = hourWib(now);
     if (hour < REMINDER_FIRST_HOUR_WIB || hour > REMINDER_LAST_HOUR_WIB) return 0;
@@ -123,32 +128,46 @@ export class TripLifecycleService {
     return total;
   }
 
-  private async sendReminderKind(kind: ReminderKind, departureDate: string): Promise<number> {
+  private async sendReminderKind(kind: ReminderKind, departureDate: string, limit = REMINDER_BATCH_LIMIT): Promise<number> {
     const days = REMINDER_DAYS[kind];
 
     return await this.dataSource.transaction(async (manager) => {
-      const due: { booking_id: string; user_id: string; trip_id: string; title: string; departure_time: string | null; advice: string | null }[] =
-        await manager.query(
-          `WITH candidates AS (
-             SELECT b.id AS booking_id, b.user_id, t.id AS trip_id, t.title, t.departure_time
-               FROM bookings b
-               JOIN trips t ON t.id = b.trip_id
-              WHERE b.status = 'PAID' AND b.deleted_at IS NULL
-                AND t.status IN ('PUBLISHED', 'CLOSED') AND t.deleted_at IS NULL
-                AND t.departure_date = $1::date
-           ), inserted AS (
-             INSERT INTO reminder_logs (booking_id, kind)
-             SELECT booking_id, $2 FROM candidates
-             ON CONFLICT (booking_id, kind) DO NOTHING
-             RETURNING booking_id
-           )
-           SELECT c.booking_id, c.user_id, c.trip_id, c.title, c.departure_time,
-                  (SELECT p.advice FROM trip_weather_predictions p
-                    WHERE p.trip_id = c.trip_id AND p.target_date = $1::date) AS advice
-             FROM candidates c
-             JOIN inserted i ON i.booking_id = c.booking_id`,
-          [departureDate, kind],
-        );
+      const due: {
+        booking_id: string;
+        user_id: string;
+        trip_id: string;
+        title: string;
+        departure_time: string | null;
+        advice: string | null;
+      }[] = await manager.query(
+        `WITH candidates AS (
+           SELECT b.id AS booking_id, b.user_id, t.id AS trip_id, t.title, t.departure_time
+             FROM bookings b
+             JOIN trips t ON t.id = b.trip_id
+             JOIN users u ON u.id = b.user_id
+            WHERE b.status = 'PAID' AND b.deleted_at IS NULL
+              AND t.status IN ('PUBLISHED', 'CLOSED') AND t.deleted_at IS NULL
+              AND u.is_active = TRUE AND u.deleted_at IS NULL
+              AND t.departure_date = $1::date
+              AND NOT EXISTS (
+                SELECT 1 FROM reminder_logs rl
+                 WHERE rl.booking_id = b.id AND rl.kind = $2
+              )
+            ORDER BY b.created_at ASC
+            LIMIT $3
+         ), inserted AS (
+           INSERT INTO reminder_logs (booking_id, kind)
+           SELECT booking_id, $2 FROM candidates
+           ON CONFLICT (booking_id, kind) DO NOTHING
+           RETURNING booking_id
+         )
+         SELECT c.booking_id, c.user_id, c.trip_id, c.title, c.departure_time,
+                (SELECT p.advice FROM trip_weather_predictions p
+                  WHERE p.trip_id = c.trip_id AND p.target_date = $1::date) AS advice
+           FROM candidates c
+           JOIN inserted i ON i.booking_id = c.booking_id`,
+        [departureDate, kind, limit],
+      );
 
       for (const row of due) {
         const when = days === 1 ? 'besok' : `${days} hari lagi`;
@@ -157,7 +176,7 @@ export class TripLifecycleService {
           {
             userId: row.user_id,
             type: NotificationType.TRIP_REMINDER,
-            title: `Berangkat ${when}: ${row.title}`,
+            title: `Berangkat ${when}: ${row.title}`.slice(0, 150),
             body:
               `Perjalanan Anda berangkat ${formatDate(departureDate)}${time}.` +
               (row.advice ? ` Saran: ${row.advice}.` : '') +

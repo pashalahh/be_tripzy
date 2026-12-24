@@ -13,7 +13,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { DestinationsModule } from './destinations/destinations.module.js';
-import { VehicleTypesModule } from './vehicle_types/vehicle-types.module.js';
+import { VehicleTypesModule } from './vehicle-types/vehicle-types.module.js';
 import { SeederModule } from './seeder/seeder.module.js';
 import { RefreshTokensModule } from './refresh-tokens/refresh-tokens.module.js';
 import { LoginLogsModule } from './login-logs/login-logs.module.js';
@@ -38,7 +38,7 @@ import { PASSWORD_REGEX } from './common/constants/regex.constant.js';
       validationSchema: Joi.object({
         PORT: Joi.number().default(3000),
         NODE_ENV: Joi.string()
-          .valid('development', 'staging', 'production')
+          .valid('development', 'staging', 'production', 'test')
           .default('development'),
         DB_HOST: Joi.string().required(),
         DB_PORT: Joi.number().default(5432),

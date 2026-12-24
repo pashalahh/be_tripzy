@@ -24,7 +24,7 @@ export class AdminRefundsController {
   @Post(':id/refund/auto')
   @HttpCode(200)
   async autoRefund(@Param('id', ParseUUIDPipe) id: string) {
-    const outcome = await this.refunds.processOne(id);
+    const outcome = await this.refunds.processOne(id, { force: true });
     return { outcome };
   }
 }

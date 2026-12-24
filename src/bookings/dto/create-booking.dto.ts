@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -17,6 +17,7 @@ import { PHONE_ID_REGEX } from '../../common/constants/regex.constant.js';
 import { MAX_PARTICIPANTS_PER_BOOKING } from '../booking.constants.js';
 
 export class BookingPassengerInputDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty({ message: 'Nama peserta harus diisi' })
   @IsString({ message: 'Nama peserta harus berupa teks' })
   @MaxLength(100, { message: 'Nama peserta maksimal 100 karakter' })
@@ -29,6 +30,7 @@ export class BookingPassengerInputDto {
 
 // POST /bookings
 export class CreateBookingDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty({ message: 'Trip harus dipilih' })
   @IsUUID('4', { message: 'ID trip tidak valid' })
   readonly tripId: string;

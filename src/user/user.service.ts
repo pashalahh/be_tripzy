@@ -24,7 +24,6 @@ const PG_UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class UserService {
-  // Fungsi untuk akses ke database
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
@@ -53,12 +52,24 @@ export class UserService {
     return paginate(items, total, query.page, query.limit);
   }
 
-  // Fungsi untuk menyimpan user baru
-  // manager (opsional) dipakai jika create dipanggil di dalam transaction
+  // Dipanggil oleh UserController (POST /users) oleh Admin
+  async createByAdmin(createUserDto: CreateUserDto): Promise<SafeUser> {
+    if (createUserDto.role === UserRole.BIRO) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        'Akun Biro wajib didaftarkan melalui /auth/register-bureau agar profil Biro terbuat lengkap',
+        [{ field: 'role', message: 'Gunakan /auth/register-bureau untuk mendaftarkan Biro' }],
+      );
+    }
+    return this.create(createUserDto);
+  }
+
+  // Fungsi untuk menyimpan user baru (dipakai register, register-bureau, seeder, dan createByAdmin)
   async create(createUserDto: CreateUserDto, manager?: EntityManager): Promise<SafeUser> {
     const repo = manager ? manager.getRepository(User) : this.userRepository;
 
-    const existing = await this.findByEmail(createUserDto.email);
+    const existing = await repo.findOneBy({ email: createUserDto.email });
     if (existing) {
       throw this.emailTaken();
     }
@@ -75,8 +86,6 @@ export class UserService {
       const saved = await repo.save(newUser);
       return this.removePassword(saved);
     } catch (error) {
-      // Dua orang mendaftar dengan email sama di detik yang sama, atau email milik akun
-      // yang sudah di-soft-delete: yang menolak adalah database (UNIQUE), bukan pengecekan di atas.
       if (this.isUniqueViolation(error)) {
         throw this.emailTaken();
       }
@@ -84,7 +93,6 @@ export class UserService {
     }
   }
 
-  // Fungsi findOne (pencarian berdasarkan id)
   async findOne(id: string): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { id },
@@ -97,12 +105,10 @@ export class UserService {
     return user;
   }
 
-  // Versi yang tidak melempar error (dipakai AuthService saat refresh token)
   async findById(id: string): Promise<User | null> {
     return await this.userRepository.findOneBy({ id });
   }
 
-  // Ambil user + passwordHash (select:false) untuk verifikasi password lama
   async findByIdWithPassword(id: string): Promise<User | null> {
     return await this.userRepository
       .createQueryBuilder('user')
@@ -123,7 +129,12 @@ export class UserService {
 
     const user = await this.findOne(id);
 
-    // Jika email diganti, pastikan belum dipakai orang lain
+    // 1. Cegah menonaktifkan Admin aktif terakhir
+    if (updateUserDto.isActive === false && user.isActive) {
+      await this.assertNotLastActiveAdmin(user);
+    }
+
+    // 2. Jika email diganti, pastikan belum dipakai orang lain (dikembalikan lagi)
     if (updateUserDto.email && updateUserDto.email !== user.email) {
       const existing = await this.findByEmail(updateUserDto.email);
       if (existing) {
@@ -131,7 +142,6 @@ export class UserService {
       }
     }
 
-    // password dipisah karena harus di-hash dulu, sisanya langsung digabung
     const { password, ...rest } = updateUserDto;
     this.userRepository.merge(user, rest);
 
@@ -149,8 +159,6 @@ export class UserService {
       throw error;
     }
 
-    // Password berubah atau akun diblokir -> semua sesi (refresh token) langsung dicabut,
-    // jadi akun yang diblokir tidak bisa memperpanjang login.
     if (password || updateUserDto.isActive === false) {
       await this.refreshTokens.revokeAllForUser(id);
     }
@@ -158,16 +166,13 @@ export class UserService {
     return this.removePassword(saved);
   }
 
-  // Fungsi melengkapi profil sendiri (nama, HP, kota, provinsi)
   async updateProfile(id: string, updateProfileDto: UpdateProfileDto): Promise<User> {
     const user = await this.findOne(id);
-
     this.userRepository.merge(user, updateProfileDto);
-
     return await this.userRepository.save(user);
   }
 
-  // Fungsi delete (soft delete -> isi kolom deleted_at, data tidak hilang)
+  // Fungsi hapus user (Admin)
   async delete(
     id: string,
     actorId?: string,
@@ -180,9 +185,18 @@ export class UserService {
       );
     }
 
-    await this.findOne(id);
-    await this.userRepository.softDelete(id);
+    const user = await this.findOne(id);
+    await this.assertNotLastActiveAdmin(user);
+
+    await this.userRepository.manager.transaction(async (manager) => {
+      await manager.softDelete(User, { id });
+      if (user.role === UserRole.BIRO) {
+        await manager.softDelete(Bureau, { userId: id });
+      }
+    });
+
     await this.refreshTokens.revokeAllForUser(id);
+    await this.avatarService.removeFileQuietly(user.avatarPath);
 
     return {
       message: `User dengan id ${id} berhasil dihapus`,
@@ -206,6 +220,7 @@ export class UserService {
       );
     }
 
+    // 1. WAJIB verifikasi password DULU sebelum mengecek data transaksi/trip
     const passwordMatch = await verifySecret(user.passwordHash, password);
     if (!passwordMatch) {
       throw new AppException(
@@ -216,10 +231,54 @@ export class UserService {
       );
     }
 
-    // TODO (setelah modul Booking/Trip ada, BR-12): tolak dengan 409 jika masih ada
-    // booking aktif (wisatawan) atau trip yang masih berjalan (biro).
+    // 2. BR-12: Tolak hapus akun jika masih ada transaksi / perjalanan aktif
+    if (user.role === UserRole.WISATAWAN) {
+      const activeBookings: { exists: boolean }[] = await this.userRepository.manager.query(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM bookings b
+             JOIN trips t ON t.id = b.trip_id
+            WHERE b.user_id = $1
+              AND b.deleted_at IS NULL
+              AND (
+                (b.status = 'PENDING_PAYMENT' AND b.expires_at > NOW())
+                OR (b.status = 'PAID' AND t.status NOT IN ('COMPLETED', 'CANCELLED'))
+                OR b.refund_status = 'PENDING'
+              )
+         ) AS exists`,
+        [userId],
+      );
+      if (activeBookings[0]?.exists) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.CONFLICT,
+          'Akun tidak dapat dihapus karena masih ada pesanan aktif atau refund yang sedang diproses',
+        );
+      }
+    }
 
-    // User dan profil Biro dihapus bersamaan (satu transaction): keduanya sukses atau keduanya batal
+    if (user.role === UserRole.BIRO) {
+      const activeTrips: { exists: boolean }[] = await this.userRepository.manager.query(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM trips t
+             JOIN bureaus br ON br.id = t.bureau_id
+            WHERE br.user_id = $1
+              AND t.deleted_at IS NULL
+              AND t.status IN ('PUBLISHED', 'CLOSED')
+         ) AS exists`,
+        [userId],
+      );
+      if (activeTrips[0]?.exists) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.CONFLICT,
+          'Akun Biro tidak dapat dihapus karena masih ada trip yang sedang tayang atau berjalan',
+        );
+      }
+    }
+
+    // 3. User dan profil Biro dihapus bersamaan dalam satu transaction
     await this.userRepository.manager.transaction(async (manager) => {
       await manager.softDelete(User, { id: userId });
       if (user.role === UserRole.BIRO) {
@@ -233,12 +292,10 @@ export class UserService {
     return { message: 'Akun Anda berhasil dihapus' };
   }
 
-  // Fungsi cari email
   async findByEmail(email: string): Promise<User | null> {
     return await this.userRepository.findOneBy({ email });
   }
 
-  // Khusus login: ambil user + passwordHash (karena select:false) + data biro
   async findByEmailWithPassword(email: string): Promise<User | null> {
     return await this.userRepository
       .createQueryBuilder('user')
@@ -263,5 +320,20 @@ export class UserService {
     const { passwordHash, ...safe } = user;
     void passwordHash;
     return safe;
+  }
+
+  private async assertNotLastActiveAdmin(targetUser: User): Promise<void> {
+    if (targetUser.role !== UserRole.ADMIN) return;
+
+    const activeAdmins = await this.userRepository.count({
+      where: { role: UserRole.ADMIN, isActive: true },
+    });
+    if (activeAdmins <= 1) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.CONFLICT,
+        'Admin aktif terakhir tidak dapat dinonaktifkan atau dihapus',
+      );
+    }
   }
 }

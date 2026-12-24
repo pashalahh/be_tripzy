@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
@@ -13,46 +13,54 @@ export interface SendOtpInput {
   expiresMinutes: number;
 }
 
+const SMTP_CONNECTION_TIMEOUT_MS = 10_000;
+const SMTP_GREETING_TIMEOUT_MS = 10_000;
+const SMTP_SOCKET_TIMEOUT_MS = 15_000;
+
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleDestroy {
   private readonly logger = new Logger(MailService.name);
   private transporter: Transporter | null = null;
 
   constructor(private readonly config: ConfigService) {}
 
-  // SMTP dianggap siap jika MAIL_HOST diisi
-  get isConfigured(): boolean {
-    return !!this.config.get<string>('MAIL_HOST');
+  onModuleDestroy(): void {
+    this.transporter?.close();
+    this.transporter = null;
   }
 
-  // Koneksi SMTP dibuat sekali saat pertama dipakai, lalu dipakai ulang
+  // SMTP dianggap siap jika MAIL_HOST terisi (non-kosong)
+  get isConfigured(): boolean {
+    return !!this.config.get<string>('MAIL_HOST')?.trim();
+  }
+
   private getTransporter(): Transporter | null {
     if (!this.isConfigured) return null;
 
     if (!this.transporter) {
-      const user = this.config.get<string>('MAIL_USER');
+      const host = this.config.get<string>('MAIL_HOST')!.trim();
+      const rawPort = Number(this.config.get('MAIL_PORT') ?? 587);
+      const port = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 587;
+      const user = this.config.get<string>('MAIL_USER')?.trim();
       const pass = this.config.get<string>('MAIL_PASSWORD');
 
       this.transporter = nodemailer.createTransport({
-        host: this.config.get<string>('MAIL_HOST'),
-        port: Number(this.config.get('MAIL_PORT') ?? 587),
-        // true = port 465 (SSL langsung). false = port 587/1025 (STARTTLS atau tanpa enkripsi)
+        host,
+        port,
         secure: String(this.config.get('MAIL_SECURE') ?? 'false') === 'true',
         auth: user ? { user, pass } : undefined,
+        connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+        greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+        socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
       });
     }
     return this.transporter;
   }
 
-  // Mengirim OTP reset password. TIDAK PERNAH melempar error: kegagalan kirim email
-  // hanya masuk log, supaya respons forgot-password tetap sama untuk semua email
-  // (kalau error terlihat, penyerang bisa menebak email mana yang terdaftar).
-  // Hasil true/false hanya dipakai untuk test.
   async sendResetOtp(input: SendOtpInput): Promise<boolean> {
     const transporter = this.getTransporter();
 
     if (!transporter) {
-      // OTP sengaja TIDAK dicetak di sini
       this.logger.warn('MAIL_HOST belum diisi, email OTP tidak dikirim');
       return false;
     }
@@ -77,8 +85,6 @@ export class MailService {
     }
   }
 
-  // Email notifikasi umum. Berbeda dengan OTP, di sini kegagalan DILEMPAR ke pemanggil
-  // (penjadwal pengiriman) supaya bisa dicoba ulang. Mengembalikan false jika SMTP belum diatur.
   async sendNotification(input: { to: string; name: string; title: string; body: string | null }): Promise<boolean> {
     const transporter = this.getTransporter();
     if (!transporter) return false;

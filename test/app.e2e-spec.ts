@@ -23,7 +23,8 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
+  // Menutup aplikasi dengan aman jika inisialisasi berhasil
   afterEach(async () => {
-    await app.close();
+    await app?.close();
   });
 });

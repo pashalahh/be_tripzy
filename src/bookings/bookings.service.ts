@@ -335,7 +335,9 @@ export class BookingsService {
     const booking = await this.bookingRepository.findOneBy({ id, userId });
     if (!booking) throw notFound('Pesanan tidak ditemukan');
 
-    const trip = await this.dataSource.getRepository(Trip).findOneBy({ id: booking.tripId });
+    const trip = await this.dataSource.getRepository(Trip).findOne({where: { id: booking.tripId }, withDeleted: true});
+    if (!trip) throw notFound('Trip pesanan tidak ditemukan');
+    
     const anyCheckedIn =
       (await this.dataSource.getRepository(BookingPassenger).countBy({ bookingId: id, isCheckedIn: true })) > 0;
 
@@ -494,26 +496,50 @@ export class BookingsService {
   // Melengkapi/mengubah data satu peserta (PATCH). Hanya pemesan, hanya sebelum peserta check-in
   // dan sebelum trip berakhir.
   async updatePassenger(userId: string, bookingId: string, passengerId: string, dto: UpdatePassengerDto) {
-    const booking = await this.bookingRepository.findOne({ where: { id: bookingId, userId }, relations: { trip: true } });
-    if (!booking) throw notFound('Pesanan tidak ditemukan');
-    if (![BookingStatus.PENDING_PAYMENT, BookingStatus.PAID].includes(booking.status) || booking.trip.status === TripStatus.COMPLETED) {
-      throw new AppException(HttpStatus.CONFLICT, ErrorCode.BOOKING_STATUS_INVALID, 'Data peserta pesanan ini sudah tidak bisa diubah');
-    }
-
-    const passengerRepo = this.dataSource.getRepository(BookingPassenger);
-    const passenger = await passengerRepo.findOneBy({ id: passengerId, bookingId });
-    if (!passenger) throw notFound('Peserta tidak ditemukan');
-    if (passenger.isCheckedIn) {
-      throw new AppException(HttpStatus.CONFLICT, ErrorCode.BOOKING_STATUS_INVALID, 'Peserta yang sudah check-in tidak bisa diubah');
-    }
     if (dto.fullName === undefined && dto.phone === undefined) {
       throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, 'Tidak ada data yang diubah');
     }
 
-    if (dto.fullName !== undefined) passenger.fullName = dto.fullName.trim();
-    if (dto.phone !== undefined) passenger.phone = dto.phone;
-    await passengerRepo.save(passenger);
-    return { id: passenger.id, fullName: passenger.fullName, phone: passenger.phone };
+    return await this.dataSource.transaction(async (manager) => {
+      const booking = await manager.getRepository(Booking).findOne({
+        where: { id: bookingId, userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!booking) throw notFound('Pesanan tidak ditemukan');
+
+      const trip = await manager
+        .getRepository(Trip)
+        .findOne({ where: { id: booking.tripId }, withDeleted: true });
+      const status = effectiveStatus(booking.status, booking.expiresAt);
+
+      if (
+        ![BookingStatus.PENDING_PAYMENT, BookingStatus.PAID].includes(status) ||
+        !trip ||
+        trip.status === TripStatus.COMPLETED
+      ) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.BOOKING_STATUS_INVALID,
+          'Data peserta pesanan ini sudah tidak bisa diubah',
+        );
+      }
+
+      const passengerRepo = manager.getRepository(BookingPassenger);
+      const passenger = await passengerRepo.findOneBy({ id: passengerId, bookingId });
+      if (!passenger) throw notFound('Peserta tidak ditemukan');
+      if (passenger.isCheckedIn) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.BOOKING_STATUS_INVALID,
+          'Peserta yang sudah check-in tidak bisa diubah',
+        );
+      }
+
+      if (dto.fullName !== undefined) passenger.fullName = dto.fullName.trim();
+      if (dto.phone !== undefined) passenger.phone = dto.phone;
+      await passengerRepo.save(passenger);
+      return { id: passenger.id, fullName: passenger.fullName, phone: passenger.phone };
+    });
   }
 
   private async assertBookable(manager: EntityManager, trip: Trip, userId: string) {

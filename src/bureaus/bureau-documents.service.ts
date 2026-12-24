@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { access, mkdir, unlink, writeFile } from 'fs/promises';
 import { basename, extname, join, resolve } from 'path';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Bureau } from './entities/bureau.entity.js';
 import { BureauDocument } from './entities/bureau-document.entity.js';
 import { DocumentType } from './enums/document-type.enum.js';
@@ -46,6 +46,7 @@ export class BureauDocumentsService {
     private readonly documentRepository: Repository<BureauDocument>,
     @InjectRepository(Bureau)
     private readonly bureauRepository: Repository<Bureau>,
+    private readonly dataSource: DataSource,
     private readonly config: ConfigService,
   ) {}
 
@@ -78,9 +79,6 @@ export class BureauDocumentsService {
       );
     }
 
-    const bureau = await this.requireBureau(userId);
-    this.assertEditable(bureau);
-
     if (file.size > MAX_UPLOAD_BYTES) {
       throw new AppException(
         HttpStatus.PAYLOAD_TOO_LARGE,
@@ -89,7 +87,6 @@ export class BureauDocumentsService {
       );
     }
 
-    // Jenis file dibaca dari isinya, bukan dari nama/ekstensi yang dikirim client
     const detected = detectFileType(file.buffer);
     if (!detected) {
       throw new AppException(
@@ -99,93 +96,129 @@ export class BureauDocumentsService {
       );
     }
 
-    const sameType = await this.documentRepository.find({
-      where: { bureauId: bureau.id, docType },
-    });
-    if (docType === DocumentType.LAINNYA && sameType.length >= MAX_OTHER_DOCS) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CONFLICT,
-        `Dokumen "LAINNYA" maksimal ${MAX_OTHER_DOCS} file`,
-      );
-    }
-
+    // 1. Kompresi gambar SEBELUM transaksi DB (PDF dilewatkan utuh oleh compressImageBuffer)
     const inputMime = MIME_BY_EXT[`.${detected.ext}`] ?? 'application/octet-stream';
     const processed = await compressImageBuffer(file.buffer, inputMime, {
-    maxWidth: 1600,
-    maxHeight: 1600,
-    quality: 85,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      quality: 85,
     });
-    
-    // Nama file diacak (tidak memakai nama dari client) agar tidak bisa ditebak / ditimpa
-    const fileName = `${randomUUID()}.${detected.ext}`;
-    await mkdir(this.docsDir, { recursive: true, mode: 0o700 });
-    await writeFile(join(this.docsDir, fileName), file.buffer, { mode: 0o600 });
 
+    const fileName = `${randomUUID()}.${processed.ext}`;
+    const filePath = `/private/docs/${fileName}`;
+    let oldFilesToDelete: string[] = [];
+
+    // 2. Kunci baris Bureau di dalam SATU transaksi (anti race condition dengan Admin verify / upload ganda)
     let saved: BureauDocument;
+    let finalStatus: VerificationStatus;
     try {
-      saved = await this.documentRepository.save(
-        this.documentRepository.create({
-          bureauId: bureau.id,
-          docType,
-          filePath: `/private/docs/${fileName}`,
-        }),
-      );
+      const result = await this.dataSource.transaction(async (manager) => {
+        const bureau = await manager.getRepository(Bureau).findOne({
+          where: { userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!bureau) {
+          throw new AppException(
+            HttpStatus.NOT_FOUND,
+            ErrorCode.NOT_FOUND,
+            'Profil Biro tidak ditemukan',
+          );
+        }
+        this.assertEditable(bureau);
+
+        const docRepo = manager.getRepository(BureauDocument);
+        const sameType = await docRepo.find({ where: { bureauId: bureau.id, docType } });
+
+        if (docType === DocumentType.LAINNYA && sameType.length >= MAX_OTHER_DOCS) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCode.CONFLICT,
+            `Dokumen "LAINNYA" maksimal ${MAX_OTHER_DOCS} file`,
+          );
+        }
+
+        const doc = await docRepo.save(
+          docRepo.create({ bureauId: bureau.id, docType, filePath }),
+        );
+
+        // Jenis non-LAINNYA: hapus record lama di DB (file fisiknya dihapus SETELAH commit)
+        if (docType !== DocumentType.LAINNYA && sameType.length > 0) {
+          await docRepo.remove(sameType);
+          oldFilesToDelete = sameType.map((old) => basename(old.filePath));
+        }
+
+        if (
+          bureau.verificationStatus === VerificationStatus.UNVERIFIED ||
+          bureau.verificationStatus === VerificationStatus.REJECTED
+        ) {
+          bureau.verificationStatus = VerificationStatus.PENDING;
+          bureau.verifiedBy = null;
+          bureau.verifiedAt = null;
+          await manager.getRepository(Bureau).save(bureau);
+        }
+
+        // Langkah terakhir sebelum commit: tulis buffer HASIL KOMPRESI ke disk
+        await mkdir(this.docsDir, { recursive: true, mode: 0o700 });
+        await writeFile(join(this.docsDir, fileName), processed.buffer, { mode: 0o600 });
+
+        return { doc, status: bureau.verificationStatus };
+      });
+
+      saved = result.doc;
+      finalStatus = result.status;
     } catch (error) {
-      // Database gagal -> jangan tinggalkan file yatim di disk
       await this.deleteFileQuietly(fileName);
       throw error;
     }
 
-    // Jenis dokumen yang sama diganti (kecuali LAINNYA): hapus yang lama
-    if (docType !== DocumentType.LAINNYA && sameType.length > 0) {
-      await this.documentRepository.remove(sameType);
-      await Promise.all(sameType.map((old) => this.deleteFileQuietly(basename(old.filePath))));
-    }
-
-    // Unggah pertama (UNVERIFIED) atau unggah ulang setelah ditolak (REJECTED) -> PENDING
-    if (
-      bureau.verificationStatus === VerificationStatus.UNVERIFIED ||
-      bureau.verificationStatus === VerificationStatus.REJECTED
-    ) {
-      bureau.verificationStatus = VerificationStatus.PENDING;
-      bureau.verifiedBy = null;
-      bureau.verifiedAt = null;
-      await this.bureauRepository.save(bureau);
+    // 3. Hapus file lama SETELAH transaksi DB sukses commit
+    if (oldFilesToDelete.length > 0) {
+      await Promise.all(oldFilesToDelete.map((name) => this.deleteFileQuietly(name)));
     }
 
     return {
       message: 'Dokumen berhasil diunggah',
       document: this.toView(saved),
-      verificationStatus: bureau.verificationStatus,
+      verificationStatus: finalStatus,
     };
   }
 
   async remove(userId: string, documentId: string) {
-    const bureau = await this.requireBureau(userId);
-    this.assertEditable(bureau);
-
-    const document = await this.documentRepository.findOneBy({
-      id: documentId,
-      bureauId: bureau.id,
-    });
-    if (!document) {
-      throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Dokumen tidak ditemukan');
-    }
-
-    const fileName = basename(document.filePath);
-    await this.documentRepository.remove(document);
-    await this.deleteFileQuietly(fileName);
-
-    // Semua dokumen dihapus saat masih PENDING -> kembali UNVERIFIED
-    if (bureau.verificationStatus === VerificationStatus.PENDING) {
-      const remaining = await this.documentRepository.count({ where: { bureauId: bureau.id } });
-      if (remaining === 0) {
-        bureau.verificationStatus = VerificationStatus.UNVERIFIED;
-        await this.bureauRepository.save(bureau);
+    const fileName = await this.dataSource.transaction(async (manager) => {
+      const bureau = await manager.getRepository(Bureau).findOne({
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!bureau) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          ErrorCode.NOT_FOUND,
+          'Profil Biro tidak ditemukan',
+        );
       }
-    }
+      this.assertEditable(bureau);
 
+      const docRepo = manager.getRepository(BureauDocument);
+      const document = await docRepo.findOneBy({ id: documentId, bureauId: bureau.id });
+      if (!document) {
+        throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Dokumen tidak ditemukan');
+      }
+
+      const removedFileName = basename(document.filePath);
+      await docRepo.remove(document);
+
+      if (bureau.verificationStatus === VerificationStatus.PENDING) {
+        const remaining = await docRepo.count({ where: { bureauId: bureau.id } });
+        if (remaining === 0) {
+          bureau.verificationStatus = VerificationStatus.UNVERIFIED;
+          await manager.getRepository(Bureau).save(bureau);
+        }
+      }
+
+      return removedFileName;
+    });
+
+    await this.deleteFileQuietly(fileName);
     return { message: 'Dokumen berhasil dihapus' };
   }
 

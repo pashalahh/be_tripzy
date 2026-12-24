@@ -60,18 +60,16 @@ export class RbacSeederService {
 
       // 4. SUPERADMIN: SELALU semua izin
       await manager.query(
-        `INSERT INTO role_permissions (role_id, permission_id) SELECT $1, id FROM permissions ON CONFLICT DO NOTHING`,
-        [roleIds.get('SUPERADMIN')],
+        `DELETE FROM user_roles
+         WHERE role_id IN (SELECT id FROM roles WHERE name = 'SUPERADMIN')`,
       );
+      await manager.query(`DELETE FROM roles WHERE name = 'SUPERADMIN'`);
 
-      // 5. Admin pertama (ADMIN_EMAIL) menjadi SUPERADMIN jika belum punya role eksplisit
-      const email = (this.config.get<string>('ADMIN_EMAIL') ?? 'admin@tripzy.com').toLowerCase();
+      // 5. ADMIN: SELALU memegang semua izin
       await manager.query(
-        `INSERT INTO user_roles (user_id, role_id)
-         SELECT u.id, $2 FROM users u
-          WHERE LOWER(u.email) = $1 AND u.role = 'ADMIN' AND u.deleted_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id)`,
-        [email, roleIds.get('SUPERADMIN')],
+        `INSERT INTO role_permissions (role_id, permission_id)
+         SELECT $1, id FROM permissions ON CONFLICT DO NOTHING`,
+        [roleIds.get('ADMIN')],
       );
     });
 

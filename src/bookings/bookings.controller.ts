@@ -2,8 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
-  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -12,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { BookingsService } from './bookings.service.js';
 import { PaymentsService } from './payments.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
@@ -71,7 +70,6 @@ export class BookingsController {
     return this.bookingsService.cancel(user.sub, id, dto);
   }
 
-  @ApiOperation({ summary: 'Buat/ambil token pembayaran Midtrans Snap untuk pesanan ini' })
   // Melengkapi data peserta (terutama pesanan grup yang sebagian datanya masih "Peserta N")
   @ApiOperation({ summary: 'Ubah sebagian data satu peserta (nama / nomor HP)' })
   @Patch(':id/passengers/:passengerId')
@@ -84,6 +82,7 @@ export class BookingsController {
     return this.bookingsService.updatePassenger(user.sub, id, passengerId, dto);
   }
 
+  @ApiOperation({ summary: 'Buat/ambil token pembayaran Midtrans Snap untuk pesanan ini' })
   @Post(':id/payment')
   createPayment(@CurrentUser() user: JwtPayload, @Param('id', ParseUUIDPipe) id: string) {
     return this.paymentsService.createPayment(user.sub, id);
@@ -91,6 +90,7 @@ export class BookingsController {
 
   @ApiOperation({ summary: 'Cek status pembayaran (dipanggil berkala setelah kembali dari halaman bayar)' })
   @Get(':id/payment-status')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   paymentStatus(@CurrentUser() user: JwtPayload, @Param('id', ParseUUIDPipe) id: string) {
     return this.paymentsService.getPaymentStatus(user.sub, id);
   }

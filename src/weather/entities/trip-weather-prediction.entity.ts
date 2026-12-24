@@ -1,5 +1,5 @@
 import {
-  Check, Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne,
+  Check, Column, CreateDateColumn, Entity, JoinColumn, ManyToOne,
   PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
 } from 'typeorm';
 import { Trip } from '../../trips/entities/trip.entity.js';

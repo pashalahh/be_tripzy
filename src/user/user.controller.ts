@@ -39,7 +39,7 @@ export class UserController {
   @RequirePermissions('user.create')
   @Post()
   create(@Body() createUserDto: CreateUserDto) {
-    return this.userService.create(createUserDto);
+    return this.userService.createByAdmin(createUserDto);
   }
 
   // Contoh: GET /users?role=BIRO&search=rani&page=1&limit=10

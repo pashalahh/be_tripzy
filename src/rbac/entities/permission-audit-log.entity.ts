@@ -1,4 +1,4 @@
-import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 // Jejak setiap perubahan role/permission/penugasan. Hanya ditambah, tidak pernah diubah atau dihapus.
 @Entity({ name: 'permission_audit_logs' })

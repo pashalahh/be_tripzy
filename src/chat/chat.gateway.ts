@@ -79,11 +79,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   private async authenticate(socket: Socket): Promise<SocketUser> {
-    // Token boleh lewat auth.token (Flutter / socket.io-client) atau header Authorization (Postman)
     const authToken = (socket.handshake.auth as { token?: unknown } | undefined)?.token;
     const header = socket.handshake.headers.authorization;
     const [type, headerToken] = header?.split(' ') ?? [];
-    const token = typeof authToken === 'string' && authToken ? authToken.replace(/^Bearer\s+/i, '') : type === 'Bearer' ? headerToken : undefined;
+    const isBearer = type?.toLowerCase() === 'bearer';
+    const token =
+      typeof authToken === 'string' && authToken
+        ? authToken.replace(/^Bearer\s+/i, '')
+        : isBearer
+          ? headerToken
+          : undefined;
     if (!token) throw new Error('UNAUTHORIZED: token tidak ada');
 
     let payload: JwtPayload & { exp: number };
@@ -93,7 +98,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
       throw new Error('UNAUTHORIZED: token tidak valid atau sudah kedaluwarsa');
     }
 
-    // Sama seperti AuthGuard: akun HARUS masih ada & aktif di database. Role diambil dari database.
     const user = await this.loadActiveUser(payload.sub);
     if (!user) throw new Error('ACCOUNT_INACTIVE: akun tidak aktif atau sudah dihapus');
     if (user.role !== UserRole.WISATAWAN && user.role !== UserRole.BIRO) {
@@ -101,7 +105,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     }
     return { id: user.id, email: user.email, role: user.role, tokenExp: payload.exp };
   }
-
   private loadActiveUser(userId: string) {
     return this.dataSource
       .getRepository(User)

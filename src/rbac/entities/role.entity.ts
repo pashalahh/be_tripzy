@@ -1,4 +1,4 @@
-import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
 // Jenis akun yang boleh memegang sebuah role (sesuai users.role). Role Admin hanya untuk akun Admin, dst.
 export const BASE_ROLES = ['WISATAWAN', 'BIRO', 'ADMIN'] as const;

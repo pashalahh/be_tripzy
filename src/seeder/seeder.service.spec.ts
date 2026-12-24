@@ -5,7 +5,7 @@ import { SeederService } from './seeder.service.js';
 import { UserService } from '../user/user.service.js';
 import { Category } from '../categories/entities/category.entity.js';
 import { Destination } from '../destinations/entities/destination.entity.js';
-import { VehicleType } from '../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../vehicle-types/entities/vehicle-type.entity.js';
 
 describe('SeederService', () => {
   let service: SeederService;

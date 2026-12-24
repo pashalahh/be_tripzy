@@ -1,5 +1,3 @@
-// Cadangan chatbot berbasis aturan sederhana. Dipakai saat layanan AI belum tersedia / sedang down,
-// supaya fitur chat tetap menjawab hal-hal dasar. Bukan pengganti model AI.
 export interface LocalIntent {
   intent: 'sapaan' | 'cari_trip' | 'cuaca' | 'bantuan_pembayaran' | 'rating' | 'tidak_paham';
   confidence: number;
@@ -7,23 +5,31 @@ export interface LocalIntent {
   people?: number;
 }
 
-// "1 juta", "1,5jt", "500rb", "750 ribu", "1.500.000" -> angka rupiah
+const MAX_BUDGET_IDR = 1_000_000_000;
+const MAX_PEOPLE = 100;
+
 export function parseBudget(text: string): number | undefined {
   const lower = text.toLowerCase();
   const unit = lower.match(/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)\b/);
   if (unit) {
     const value = parseFloat(unit[1].replace(',', '.'));
     const factor = unit[2] === 'juta' || unit[2] === 'jt' ? 1_000_000 : 1_000;
-    return Math.round(value * factor);
+    const amount = Math.round(value * factor);
+    return amount > 0 && amount <= MAX_BUDGET_IDR ? amount : undefined;
   }
   const plain = lower.match(/\b(\d{1,3}(?:\.\d{3}){1,3})\b/);
-  if (plain) return parseInt(plain[1].replace(/\./g, ''), 10);
+  if (plain) {
+    const amount = parseInt(plain[1].replace(/\./g, ''), 10);
+    return amount > 0 && amount <= MAX_BUDGET_IDR ? amount : undefined;
+  }
   return undefined;
 }
 
 export function parsePeople(text: string): number | undefined {
   const match = text.toLowerCase().match(/(\d{1,2})\s*(orang|org|peserta|pax)\b/);
-  return match ? parseInt(match[1], 10) : undefined;
+  if (!match) return undefined;
+  const count = parseInt(match[1], 10);
+  return count >= 1 && count <= MAX_PEOPLE ? count : undefined;
 }
 
 export function detectLocalIntent(message: string): LocalIntent {

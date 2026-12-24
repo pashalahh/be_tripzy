@@ -10,10 +10,11 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DestinationsService } from './destinations.service.js';
 import { CreateDestinationDto } from './dto/create-destination.dto.js';
 import { UpdateDestinationDto } from './dto/update-destination.dto.js';
+import { DestinationQueryDto } from './dto/destination-query.dto.js';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import { PermissionsGuard } from '../rbac/permissions.guard.js';
 import { RequirePermissions } from '../rbac/require-permissions.decorator.js';
@@ -28,13 +29,15 @@ import { UserRole } from '../user/enums/user-role.enum.js';
 export class DestinationsController {
   constructor(private readonly destinationsService: DestinationsService) {}
 
-  // menampilkan data. Contoh filter: GET /destinations?province=Bali
+  // Mengambil daftar destinasi (opsional difilter per provinsi)
+  @ApiOperation({ summary: 'Daftar destinasi (opsional filter ?province=Bali)' })
   @Get()
-  findAll(@Query('province') province?: string) {
-    return this.destinationsService.findAll(province);
+  findAll(@Query() query: DestinationQueryDto) {
+    return this.destinationsService.findAll(query.province);
   }
 
-  // menyimpan data
+  // Menambahkan destinasi baru (khusus Admin)
+  @ApiOperation({ summary: 'Tambah destinasi baru' })
   @RequirePermissions('master.manage')
   @Post()
   @Roles(UserRole.ADMIN)
@@ -42,13 +45,15 @@ export class DestinationsController {
     return this.destinationsService.simpanData(createDestinationDto);
   }
 
-  // Menampilkan data berdasarkan id
+  // Mengambil detail satu destinasi berdasarkan UUID
+  @ApiOperation({ summary: 'Detail destinasi berdasarkan ID' })
   @Get(':id')
   show(@Param('id', ParseUUIDPipe) id: string) {
     return this.destinationsService.findOne(id);
   }
 
-  // mengupdate data
+  // Memperbarui sebagian/seluruh data destinasi (khusus Admin)
+  @ApiOperation({ summary: 'Perbarui data destinasi' })
   @RequirePermissions('master.manage')
   @Patch(':id')
   @Roles(UserRole.ADMIN)
@@ -59,7 +64,8 @@ export class DestinationsController {
     return this.destinationsService.updateData(id, updateDestinationDto);
   }
 
-  // menghapus data
+  // Melakukan soft-delete destinasi jika tidak dipakai trip aktif (khusus Admin)
+  @ApiOperation({ summary: 'Hapus destinasi (soft delete)' })
   @RequirePermissions('master.manage')
   @Delete(':id')
   @Roles(UserRole.ADMIN)

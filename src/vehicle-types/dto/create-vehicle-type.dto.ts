@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -10,6 +11,7 @@ import {
 } from 'class-validator';
 
 export class CreateVehicleTypeDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty({ message: 'Nama kendaraan harus diisi' })
   @IsString({ message: 'Nama kendaraan harus berupa teks' })
   @MaxLength(80, { message: 'Nama kendaraan maksimal 80 karakter' })

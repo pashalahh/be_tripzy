@@ -2,28 +2,37 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { WeatherCondition } from './enums/weather-condition.enum.js';
-import { type DayWeather, aggregateClimatology, mapWmoCode, sameDayYearsAgo } from './weather.util.js';
+import {
+  type DayWeather,
+  aggregateClimatology,
+  findArchiveBaseShift,
+  mapWmoCode,
+  sameDayYearsAgo,
+  shiftDate,
+} from './weather.util.js';
+import { todayWib } from '../common/utils/wib-date.util.js';
 
 const TIMEOUT_MS = 10_000;
-// Batas prakiraan Open-Meteo: 16 hari ke depan
 export const FORECAST_MAX_DAYS = 16;
 const CLIMATOLOGY_YEARS = 3;
+// Open-Meteo ERA5 archive memiliki jeda publikasi sekitar 5 hari; pakai buffer 7 hari agar aman
+const ARCHIVE_LAG_DAYS = 7;
 
 type Daily = Record<string, (number | string | null)[]>;
 
-// Klien Open-Meteo (gratis, tanpa kunci API). Semua panggilan ke Open-Meteo lewat kelas ini.
 @Injectable()
 export class OpenMeteoClient {
   private readonly logger = new Logger(OpenMeteoClient.name);
 
-  // Prakiraan resmi: tanggal berada dalam 16 hari dari hari ini
   async forecast(latitude: number, longitude: number, dates: string[]): Promise<DayWeather[]> {
-    const daily = await this.fetchDaily('https://api.open-meteo.com/v1/forecast', latitude, longitude, dates[0], dates[dates.length - 1], [
-      'weather_code',
-      'temperature_2m_max',
-      'temperature_2m_min',
-      'precipitation_probability_max',
-    ]);
+    const daily = await this.fetchDaily(
+      'https://api.open-meteo.com/v1/forecast',
+      latitude,
+      longitude,
+      dates[0],
+      dates[dates.length - 1],
+      ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max'],
+    );
 
     return dates.map((targetDate) => {
       const i = (daily.time as string[]).indexOf(targetDate);
@@ -36,16 +45,19 @@ export class OpenMeteoClient {
         weatherCondition: condition,
         tempMax: (daily.temperature_2m_max?.[i] as number | null) ?? null,
         tempMin: (daily.temperature_2m_min?.[i] as number | null) ?? null,
-        rainProbability: typeof rain === 'number' ? Math.round(rain) : null,
+        rainProbability: typeof rain === 'number' ? Math.max(0, Math.min(100, Math.round(rain))) : null,
       };
     });
   }
 
-  // Klimatologi: rata-rata 3 tahun terakhir pada tanggal yang sama (data arsip Open-Meteo)
+  // Klimatologi: rata-rata 3 tahun arsip paling mutakhir yang sudah tersedia di Open-Meteo
   async climatology(latitude: number, longitude: number, dates: string[]): Promise<DayWeather[]> {
+    const cutoffDate = shiftDate(todayWib(), -ARCHIVE_LAG_DAYS);
+    const baseShift = findArchiveBaseShift(dates, cutoffDate);
+
     const years = await Promise.all(
       Array.from({ length: CLIMATOLOGY_YEARS }, async (_, k) => {
-        const back = k + 1;
+        const back = baseShift + k;
         const mapped = dates.map((d) => sameDayYearsAgo(d, back));
         const daily = await this.fetchDaily(
           'https://archive-api.open-meteo.com/v1/archive',
@@ -67,7 +79,14 @@ export class OpenMeteoClient {
     return aggregateClimatology(dates, years);
   }
 
-  private async fetchDaily(base: string, latitude: number, longitude: number, start: string, end: string, fields: string[]): Promise<Daily> {
+  private async fetchDaily(
+    base: string,
+    latitude: number,
+    longitude: number,
+    start: string,
+    end: string,
+    fields: string[],
+  ): Promise<Daily> {
     const url = new URL(base);
     url.searchParams.set('latitude', String(latitude));
     url.searchParams.set('longitude', String(longitude));

@@ -3,9 +3,15 @@ import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 
 export class AdminRatingQueryDto extends PaginationQueryDto {
-  // ?isHidden=true  -> hanya yang disembunyikan (antrean moderasi)
+  // ?isHidden=true -> hanya yang disembunyikan (antrean moderasi). Kosong ("") diabaikan.
   @IsOptional()
-  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @Transform(({ obj }: { obj: Record<string, unknown> }) => {
+    const raw = obj.isHidden;
+    if (raw === undefined || raw === '') return undefined;
+    if (raw === true || raw === 'true') return true;
+    if (raw === false || raw === 'false') return false;
+    return raw;
+  })
   @IsBoolean({ message: 'isHidden harus true atau false' })
   readonly isHidden?: boolean;
 

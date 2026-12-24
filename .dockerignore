@@ -1,6 +1,20 @@
+# Mencegah rahasia, data upload, git history, dan file audit ikut masuk ke build context Docker
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+secrets
+storage
 node_modules
 dist
-.env
-.git
-storage
+coverage
+deploy
+test
+**/*.spec.ts
+**/*.e2e-spec.ts
+*.txt
+*.log
 *.md
+Dockerfile
+docker-compose*.yml

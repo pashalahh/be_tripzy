@@ -7,7 +7,6 @@ import { Trip } from './entities/trip.entity.js';
 import { TripImage } from './entities/trip-image.entity.js';
 import { TripCategory } from './entities/trip-category.entity.js';
 import { TripPickupPoint } from './entities/trip-pickup-point.entity.js';
-import { PackageBenefit } from './entities/package-benefit.entity.js';
 import { TripStatus } from './enums/trip-status.enum.js';
 import { TripImageType } from './enums/trip-image-type.enum.js';
 import { TripImageStorageService } from './trip-image-storage.service.js';
@@ -15,12 +14,13 @@ import { TripSeatsService } from './trip-seats.service.js';
 import { TripViewService } from './trip-view.service.js';
 import { BureausService } from '../bureaus/bureaus.service.js';
 import { Destination } from '../destinations/entities/destination.entity.js';
-import { VehicleType } from '../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../vehicle-types/entities/vehicle-type.entity.js';
 import { Category } from '../categories/entities/category.entity.js';
 import { addDaysWib } from '../common/utils/wib-date.util.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { Booking } from '../bookings/entities/booking.entity.js';
 import { BookingStatus } from '../bookings/enums/booking.enums.js';
+import { BureauTripImagesService } from './bureau-trip-images.service.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
 const file = () => ({ buffer: PNG, size: PNG.length, originalname: 'a.png' });
@@ -36,6 +36,7 @@ describe('BureauTripsService', () => {
   const storage = {
     prepare: vi.fn(),
     plan: vi.fn(),
+    compressAll: vi.fn(async (planned: unknown) => planned),
     writeAll: vi.fn(),
     removeQuietly: vi.fn(),
   };
@@ -107,6 +108,7 @@ describe('BureauTripsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BureauTripsService,
+        BureauTripImagesService,
         {
           provide: getRepositoryToken(Trip),
           useValue: {

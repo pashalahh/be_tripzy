@@ -38,7 +38,11 @@ export class RatingsController {
   @ApiOperation({ summary: 'Ulasan sebuah trip (yang tidak disembunyikan) + rata-rata' })
   @Get('trips/:tripId/ratings')
   @Roles(UserRole.WISATAWAN, UserRole.BIRO, UserRole.ADMIN)
-  listForTrip(@Param('tripId', ParseUUIDPipe) tripId: string, @Query() query: PaginationQueryDto) {
-    return this.ratingsService.listForTrip(tripId, query);
+  listForTrip(
+    @CurrentUser() user: JwtPayload, // <-- BARU
+    @Param('tripId', ParseUUIDPipe) tripId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.ratingsService.listForTrip(tripId, query, user); // <-- BARU: oper user
   }
 }

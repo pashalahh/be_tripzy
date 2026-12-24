@@ -36,11 +36,20 @@ describe('AuthService', () => {
   const loginLogs = { record: vi.fn(), countRecentFailures: vi.fn() };
   const mailService = { sendResetOtp: vi.fn() };
   const jwtService = { signAsync: vi.fn() };
+  
+  const resetTokenQb = {
+  update: vi.fn().mockReturnThis(),
+  set: vi.fn().mockReturnThis(),
+  where: vi.fn().mockReturnThis(),
+  execute: vi.fn().mockResolvedValue({ affected: 1 }),
+  };
+
   const resetTokenRepository = {
     create: vi.fn((data) => data),
     save: vi.fn((data) => Promise.resolve(data)),
     findOne: vi.fn(),
     count: vi.fn(),
+    createQueryBuilder: vi.fn().mockReturnValue(resetTokenQb),
   };
 
   // Transaction palsu: langsung menjalankan isi callback

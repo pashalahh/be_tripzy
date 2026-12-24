@@ -1,4 +1,4 @@
-import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 // Satu izin. code = nama ringkas untuk guard ("rating.moderate"); action + subject = istilah CASL
 // ("moderate" pada "Rating"); conditions = syarat kepemilikan (ABAC), mis. {"bureauId": "${bureau.id}"}.

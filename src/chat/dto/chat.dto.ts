@@ -38,6 +38,11 @@ export class MessageQueryDto {
   @IsDateString({}, { message: 'before harus berformat tanggal-waktu ISO' })
   readonly before?: string;
 
+  // Pendamping before (dari nextBeforeId) agar pesan dengan waktu sama tidak terlewat/dobel
+  @IsOptional()
+  @IsUUID('4', { message: 'beforeId tidak valid' })
+  readonly beforeId?: string; // <-- BARU
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

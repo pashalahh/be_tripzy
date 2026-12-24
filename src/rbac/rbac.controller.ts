@@ -34,7 +34,7 @@ export class RbacController {
     return this.rolesService.listPermissions(subject);
   }
 
-  @ApiOperation({ summary: 'Audit log perubahan role/permission (hanya SUPERADMIN)' })
+  @ApiOperation({ summary: 'Audit log perubahan role/permission (ADMIN)' })
   @Get('rbac/audit-logs')
   @RequirePermissions('rbac.audit')
   audit(@Query() query: AuditQueryDto) {

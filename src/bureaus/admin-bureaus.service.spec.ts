@@ -20,14 +20,20 @@ describe('AdminBureausService', () => {
   const notificationsService = { create: vi.fn() };
   const documentsService = { listByBureauId: vi.fn() };
 
-  // Transaction palsu: langsung menjalankan isi callback dengan manager palsu
-  const manager = { getRepository: vi.fn(() => ({ save: vi.fn() })) };
+  // Repo palsu di dalam transaksi: findOne meneruskan ke bureauRepository.findOneBy agar test lama tetap jalan
+  const txBureauRepo = {
+    findOne: vi.fn((...args: unknown[]) => bureauRepository.findOneBy(...args)),
+    save: vi.fn(),
+  };
+  const manager = { getRepository: vi.fn(() => txBureauRepo) };
   const dataSource = { transaction: vi.fn((callback) => callback(manager)) };
 
   beforeEach(async () => {
     vi.clearAllMocks();
     bureau = { id: 'b1', userId: 'user-biro', verificationStatus: VerificationStatus.PENDING };
     bureauRepository.findOneBy.mockResolvedValue(bureau);
+    documentsService.listByBureauId.mockResolvedValue([{ id: 'd1' }]);
+    manager.getRepository.mockReturnValue(txBureauRepo);
     dataSource.transaction.mockImplementation((callback) => callback(manager));
 
     const module: TestingModule = await Test.createTestingModule({

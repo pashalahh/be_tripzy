@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { createReadStream } from 'fs';
 import { MAX_UPLOAD_BYTES } from '../common/constants/security.constant.js';
@@ -148,6 +148,7 @@ export class OfferRundownController {
   constructor(private readonly service: TripRequestsService) {}
 
   @ApiOperation({ summary: 'Buka gambar rundown sebuah penawaran' })
+  @Header('Cache-Control', 'private, no-cache')
   @Get(':offerId/rundown')
   async rundown(@CurrentUser() user: JwtPayload, @Param('offerId', ParseUUIDPipe) offerId: string) {
     const file = await this.service.getRundownFile(user, offerId);

@@ -11,11 +11,9 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { escapeLike } from '../common/utils/like.util.js';
 
 export const MAX_LENS_BYTES = 5 * 1024 * 1024;
-// Di bawah ini hasil dianggap kurang meyakinkan: tetap ditampilkan, tetapi diberi tanda
 const LOW_CONFIDENCE = 0.5;
+const ALLOWED_LENS_EXTS = new Set(['jpg', 'jpeg', 'png']);
 
-// Citra Digital (Lens): foto tempat wisata -> tebakan destinasi + trip terkait.
-// Foto TIDAK disimpan di server (hanya diteruskan ke layanan AI), demi privasi.
 @Injectable()
 export class LensService {
   constructor(
@@ -28,36 +26,43 @@ export class LensService {
     if (!file?.buffer?.length) {
       throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, 'Foto wajib diunggah (field "image")');
     }
-    if (file.size > MAX_LENS_BYTES) {
+    if (Math.max(file.size ?? 0, file.buffer.length) > MAX_LENS_BYTES) {
       throw new AppException(HttpStatus.PAYLOAD_TOO_LARGE, ErrorCode.FILE_TOO_LARGE, 'Ukuran foto maksimal 5 MB');
     }
-    // Jenis file dicek dari ISI-nya, bukan dari nama atau header yang bisa dipalsukan
+
     const type = detectFileType(file.buffer);
-    if (!type || type.ext === 'pdf') {
+    if (!type || !ALLOWED_LENS_EXTS.has(type.ext)) {
       throw new AppException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, 'File harus berupa gambar JPG atau PNG');
     }
 
     const result = await this.ai.predictLens({ buffer: file.buffer, mimetype: type.mime, originalname: `lens.${type.ext}` });
     const top = [...result.predictions].sort((a, b) => b.confidence - a.confidence).slice(0, 3);
 
-    const predictions = [];
-    for (const prediction of top) {
-      const destination = await this.matchDestination(prediction.label);
-      const trips = destination
-        ? (await this.recommendations.recommend(Object.assign(new RecommendationQueryDto(), { destinationId: destination.id, limit: 3 }))).items
-        : [];
-      predictions.push({
-        label: prediction.label,
-        confidence: prediction.confidence,
-        lowConfidence: prediction.confidence < LOW_CONFIDENCE,
-        destination: destination ? { id: destination.id, name: destination.name, province: destination.province, city: destination.city } : null,
-        trips,
-      });
-    }
+    const predictions = await Promise.all(
+      top.map(async (prediction) => {
+        const destination = await this.matchDestination(prediction.label);
+        const trips = destination
+          ? (
+              await this.recommendations.recommend(
+                Object.assign(new RecommendationQueryDto(), { destinationId: destination.id, limit: 3 }),
+              )
+            ).items
+          : [];
+        return {
+          label: prediction.label,
+          confidence: prediction.confidence,
+          lowConfidence: prediction.confidence < LOW_CONFIDENCE,
+          destination: destination
+            ? { id: destination.id, name: destination.name, province: destination.province, city: destination.city }
+            : null,
+          trips,
+        };
+      }),
+    );
+
     return { predictions };
   }
 
-  // Label model ("gunung_bromo") dicocokkan ke nama destinasi ("Gunung Bromo")
   private async matchDestination(label: string): Promise<Destination | null> {
     const name = label.replace(/[_-]+/g, ' ').trim();
     if (!name) return null;

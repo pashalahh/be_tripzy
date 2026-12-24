@@ -1,6 +1,13 @@
 import {
-  Check, Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne,
-  PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
+  Check, 
+  Column, 
+  CreateDateColumn, 
+  Entity, 
+  JoinColumn, 
+  ManyToOne,
+  PrimaryGeneratedColumn, 
+  type Relation, 
+  Unique, 
 } from 'typeorm';
 import { Booking } from '../../bookings/entities/booking.entity.js';
 import { ReminderKind } from '../enums/reminder-kind.enum.js';

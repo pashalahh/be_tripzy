@@ -69,19 +69,6 @@ export class AdminBureausService {
   // Admin menyetujui / menolak. Status Biro dan notifikasinya disimpan dalam SATU transaction:
   // keduanya berhasil, atau keduanya dibatalkan.
   async verify(id: string, adminId: string, dto: VerifyBureauDto) {
-    const bureau = await this.bureauRepository.findOneBy({ id });
-    if (!bureau) {
-      throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Biro tidak ditemukan');
-    }
-
-    if (bureau.verificationStatus !== VerificationStatus.PENDING) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CONFLICT,
-        'Hanya Biro berstatus PENDING yang dapat diverifikasi',
-      );
-    }
-
     const note = dto.note?.trim() || null;
     if (dto.status === VerificationStatus.REJECTED && !note) {
       throw new AppException(
@@ -92,14 +79,41 @@ export class AdminBureausService {
       );
     }
 
-    bureau.verificationStatus = dto.status;
-    bureau.verificationNote = note;
-    bureau.verifiedBy = adminId;
-    bureau.verifiedAt = new Date();
-
     const approved = dto.status === VerificationStatus.VERIFIED;
 
-    await this.dataSource.transaction(async (manager) => {
+    const updated = await this.dataSource.transaction(async (manager) => {
+      const bureau = await manager.getRepository(Bureau).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!bureau) {
+        throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Biro tidak ditemukan');
+      }
+
+      if (bureau.verificationStatus !== VerificationStatus.PENDING) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.CONFLICT,
+          'Hanya Biro berstatus PENDING yang dapat diverifikasi',
+        );
+      }
+
+      if (approved) {
+        const docs = await this.documentsService.listByBureauId(bureau.id);
+        if (docs.length === 0) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCode.CONFLICT,
+            'Biro tidak memiliki dokumen verifikasi sehingga tidak dapat disetujui',
+          );
+        }
+      }
+
+      bureau.verificationStatus = dto.status;
+      bureau.verificationNote = note;
+      bureau.verifiedBy = adminId;
+      bureau.verifiedAt = new Date();
+
       await manager.getRepository(Bureau).save(bureau);
 
       await this.notificationsService.create(
@@ -113,15 +127,17 @@ export class AdminBureausService {
         },
         manager,
       );
+
+      return bureau;
     });
 
     return {
       message: approved ? 'Biro berhasil diverifikasi' : 'Biro ditolak',
       bureau: {
-        id: bureau.id,
-        verificationStatus: bureau.verificationStatus,
-        verificationNote: bureau.verificationNote,
-        verifiedAt: bureau.verifiedAt,
+        id: updated.id,
+        verificationStatus: updated.verificationStatus,
+        verificationNote: updated.verificationNote,
+        verifiedAt: updated.verifiedAt,
       },
     };
   }

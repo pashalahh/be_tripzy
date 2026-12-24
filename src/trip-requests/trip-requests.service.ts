@@ -8,7 +8,7 @@ import { TripOffer } from './entities/trip-offer.entity.js';
 import { TripOfferStatus, TripRequestStatus } from './enums/trip-request.enums.js';
 import { CreateOfferDto, CreateTripRequestDto, TripRequestQueryDto, UpdateOfferDto, UpdateTripRequestDto } from './dto/trip-request.dto.js';
 import { Destination } from '../destinations/entities/destination.entity.js';
-import { VehicleType } from '../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../vehicle-types/entities/vehicle-type.entity.js';
 import { Bureau } from '../bureaus/entities/bureau.entity.js';
 import { Trip } from '../trips/entities/trip.entity.js';
 import { TripStatus } from '../trips/enums/trip-status.enum.js';
@@ -26,6 +26,7 @@ import { rethrowDbError } from '../common/utils/db-error.util.js';
 import { returningRows } from '../common/utils/sql.util.js';
 import { paginate } from '../common/utils/paginate.util.js';
 import { addDaysWib, shiftDateOnly, startOfDayWib, todayWib } from '../common/utils/wib-date.util.js';
+import { VerificationStatus } from '../bureaus/enums/verification-status.enum.js';
 
 // Aturan bisnis Request Trip (Kamus Data tabel 20-21)
 const MIN_DAYS_AHEAD = 4; // tanggal berangkat paling cepat H+4
@@ -144,39 +145,60 @@ export class TripRequestsService {
 
   // PATCH: hanya saat OPEN dan BELUM ada penawaran (kalau sudah ada, Biro sudah menghitung harga berdasar isinya)
   async update(userId: string, id: string, dto: UpdateTripRequestDto) {
+    const REQUIRED_REQUEST = ['destinationId', 'peopleCount', 'durationDays', 'startDate'] as const;
+    if (Object.values(dto).every((v) => v === undefined)) {
+      throw err(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, 'Tidak ada data yang diubah');
+    }
+    const nullFields = REQUIRED_REQUEST.filter((f) => (dto as Record<string, unknown>)[f] === null);
+    if (nullFields.length > 0) {
+      throw err(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        `Kolom wajib tidak boleh null: ${nullFields.join(', ')}`,
+      );
+    }
+
     if (dto.startDate) this.assertStartDate(dto.startDate);
     if (dto.destinationId || dto.vehicleTypeId) {
       await this.assertReferences(this.dataSource.manager, dto.destinationId, dto.vehicleTypeId);
     }
 
-    return await this.dataSource.transaction(async (manager) => {
-      const request = await this.lockOwnRequest(manager, userId, id);
-      this.assertOpen(request);
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const request = await this.lockOwnRequest(manager, userId, id);
+        this.assertOpen(request);
 
-      const [{ offers }]: { offers: number }[] = await manager.query(
-        `SELECT COUNT(*)::int AS offers FROM trip_offers WHERE request_id = $1 AND status = 'SUBMITTED' AND deleted_at IS NULL`,
-        [id],
-      );
-      if (offers > 0) {
-        throw err(HttpStatus.CONFLICT, ErrorCode.REQUEST_HAS_OFFERS, 'Request sudah memiliki penawaran sehingga tidak bisa diubah. Batalkan lalu buat request baru.');
-      }
+        const [{ offers }]: { offers: number }[] = await manager.query(
+          `SELECT COUNT(*)::int AS offers FROM trip_offers WHERE request_id = $1 AND status = 'SUBMITTED' AND deleted_at IS NULL`,
+          [id],
+        );
+        if (offers > 0) {
+          throw err(
+            HttpStatus.CONFLICT,
+            ErrorCode.REQUEST_HAS_OFFERS,
+            'Request sudah memiliki penawaran sehingga tidak bisa diubah. Batalkan lalu buat request baru.',
+          );
+        }
 
-      Object.assign(request, {
-        ...(dto.destinationId !== undefined && { destinationId: dto.destinationId }),
-        ...(dto.vehicleTypeId !== undefined && { vehicleTypeId: dto.vehicleTypeId }),
-        ...(dto.peopleCount !== undefined && { peopleCount: dto.peopleCount }),
-        ...(dto.durationDays !== undefined && { durationDays: dto.durationDays }),
-        ...(dto.places !== undefined && { places: dto.places }),
-        ...(dto.notes !== undefined && { notes: dto.notes }),
+        Object.assign(request, {
+          ...(dto.destinationId !== undefined && { destinationId: dto.destinationId }),
+          ...(dto.vehicleTypeId !== undefined && { vehicleTypeId: dto.vehicleTypeId }),
+          ...(dto.peopleCount !== undefined && { peopleCount: dto.peopleCount }),
+          ...(dto.durationDays !== undefined && { durationDays: dto.durationDays }),
+          ...(dto.places !== undefined && { places: dto.places }),
+          ...(dto.notes !== undefined && { notes: dto.notes }),
+        });
+        if (dto.startDate) {
+          request.startDate = dto.startDate;
+          request.expiresAt = this.expiresAtFor(dto.startDate);
+        }
+        delete (request as Partial<TripRequest>).destination;
+        return this.toRequestView(await manager.getRepository(TripRequest).save(request));
       });
-      if (dto.startDate) {
-        request.startDate = dto.startDate;
-        request.expiresAt = this.expiresAtFor(dto.startDate);
-      }
-      // relasi lama di-lepas agar kolom FK yang baru yang dipakai saat menyimpan
-      delete (request as Partial<TripRequest>).destination;
-      return this.toRequestView(await manager.getRepository(TripRequest).save(request));
-    });
+    } catch (error) {
+      if (error instanceof AppException) throw error;
+      return rethrowDbError(error);
+    }
   }
 
   // OPEN -> CANCELLED. Penawaran yang masih berjalan ditolak dan Biro-nya diberi tahu.
@@ -198,9 +220,13 @@ export class TripRequestsService {
     const offers = await this.dataSource
       .getRepository(TripOffer)
       .createQueryBuilder('o')
+      .withDeleted()
       .innerJoinAndSelect('o.bureau', 'b')
       .innerJoinAndSelect('o.vehicleType', 'v')
-      .where('o.requestId = :id AND o.status IN (:...statuses)', { id, statuses: [TripOfferStatus.SUBMITTED, TripOfferStatus.ACCEPTED] })
+      .where('o.requestId = :id AND o.deletedAt IS NULL AND o.status IN (:...statuses)', {
+        id,
+        statuses: [TripOfferStatus.SUBMITTED, TripOfferStatus.ACCEPTED],
+      })
       .orderBy('o.pricePerPerson', 'ASC')
       .addOrderBy('o.id', 'ASC')
       .getMany();
@@ -212,12 +238,11 @@ export class TripRequestsService {
         bureau: { id: o.bureau.id, companyName: o.bureau.companyName, city: o.bureau.city },
         vehicle: { id: o.vehicleType.id, name: o.vehicleType.name, seatCount: o.vehicleType.seatCount },
         pricePerPerson: o.pricePerPerson,
-        totalPrice: o.pricePerPerson * request.peopleCount,
+        totalPrice: Math.round(o.pricePerPerson * request.peopleCount * 100) / 100,
         facilities: o.facilities,
         description: o.description,
         rundownUrl: o.rundownImagePath ? `/offers/${o.id}/rundown` : null,
         revisionCount: o.revisionCount,
-        // Kontak Biro baru dibuka SETELAH penawaran disetujui
         contact: o.status === TripOfferStatus.ACCEPTED ? { name: o.contactName, phone: o.contactPhone } : null,
         createdAt: o.createdAt,
       })),
@@ -228,7 +253,6 @@ export class TripRequestsService {
   // dan Trip Custom dibuat. Jika salah satu gagal, semuanya dibatalkan (Atomicity).
   async acceptOffer(userId: string, requestId: string, offerId: string) {
     return await this.dataSource.transaction(async (manager) => {
-      // Urutan kunci selalu request -> penawaran (konsisten, mencegah deadlock)
       const request = await this.lockOwnRequest(manager, userId, requestId);
       this.assertOpen(request);
 
@@ -241,10 +265,16 @@ export class TripRequestsService {
       }
 
       const [destination, vehicle, bureau] = await Promise.all([
-        manager.getRepository(Destination).findOneByOrFail({ id: request.destinationId }),
-        manager.getRepository(VehicleType).findOneByOrFail({ id: offer.vehicleTypeId }),
-        manager.getRepository(Bureau).findOneByOrFail({ id: offer.bureauId }),
+        manager.getRepository(Destination).findOne({ where: { id: request.destinationId }, withDeleted: true }),
+        manager.getRepository(VehicleType).findOne({ where: { id: offer.vehicleTypeId }, withDeleted: true }),
+        manager.getRepository(Bureau).findOne({ where: { id: offer.bureauId }, relations: { user: true } }),
       ]);
+      if (!destination || !vehicle) {
+        throw err(HttpStatus.CONFLICT, ErrorCode.CONFLICT, 'Data destinasi atau kendaraan penawaran sudah tidak tersedia');
+      }
+      if (!bureau || bureau.verificationStatus !== VerificationStatus.VERIFIED || !bureau.user?.isActive) {
+        throw err(HttpStatus.CONFLICT, ErrorCode.OFFER_STATUS_INVALID, 'Biro pengirim penawaran sudah tidak aktif atau tidak terverifikasi');
+      }
 
       offer.status = TripOfferStatus.ACCEPTED;
       await manager.getRepository(TripOffer).save(offer);
@@ -252,7 +282,6 @@ export class TripRequestsService {
       delete (request as Partial<TripRequest>).destination;
       await manager.getRepository(TripRequest).save(request);
 
-      // Trip Custom: hanya terlihat oleh pemilik request (owner_user_id), tidak muncul di daftar publik
       const today = todayWib();
       const trip = await manager.getRepository(Trip).save(
         manager.getRepository(Trip).create({
@@ -274,8 +303,6 @@ export class TripRequestsService {
         }),
       );
 
-      // Booking otomatis untuk seluruh rombongan (peserta pertama = pemesan, sisanya "Peserta N" yang bisa
-      // dilengkapi lewat PATCH /bookings/:id/passengers/:passengerId). Satu transaksi dengan ACC di atas.
       const passengers = await this.bookings.resolvePassengers(request.userId, { participantCount: request.peopleCount }, manager, true);
       const bookingId = await this.bookings.createWithin(
         manager,
@@ -304,7 +331,7 @@ export class TripRequestsService {
         offerId: offer.id,
         booking: {
           id: booking.id,
-          bookingCode: booking.bookingCode,
+          bookingCode: booking.paidAt ? booking.bookingCode : null,
           participantCount: booking.participantCount,
           totalAmount: booking.totalAmount,
           expiresAt: booking.expiresAt,
@@ -329,17 +356,19 @@ export class TripRequestsService {
       .take(query.limit)
       .getManyAndCount();
 
-    const mine = await this.dataSource.query(
-      `SELECT request_id FROM trip_offers WHERE bureau_id = $1 AND request_id = ANY($2::uuid[]) AND deleted_at IS NULL`,
-      [bureau.id, rows.map((r) => r.id)],
-    );
-    const offered = new Set((mine as { request_id: string }[]).map((m) => m.request_id));
+    const offered = new Set<string>();
+    if (rows.length > 0) {
+      const mine: { request_id: string }[] = await this.dataSource.query(
+        `SELECT request_id FROM trip_offers WHERE bureau_id = $1 AND request_id = ANY($2::uuid[]) AND deleted_at IS NULL`,
+        [bureau.id, rows.map((r) => r.id)],
+      );
+      for (const m of mine) offered.add(m.request_id);
+    }
 
     return paginate(
       rows.map((r) => ({
         ...this.toRequestView(r),
         destination: this.toDestination(r.destination),
-        // Identitas Wisatawan dibatasi: hanya nama depan. Telepon/email tidak dibuka.
         tourist: { name: r.user.name.split(' ')[0] },
         alreadyOffered: offered.has(r.id),
       })),
@@ -385,48 +414,65 @@ export class TripRequestsService {
 
   // Revisi penawaran (PATCH): hanya SUBMITTED, request masih OPEN, maksimal 3 kali
   async updateOffer(bureauUserId: string, offerId: string, dto: UpdateOfferDto) {
+    const REQUIRED_OFFER = ['vehicleTypeId', 'pricePerPerson', 'facilities', 'description', 'contactName', 'contactPhone'] as const;
+    if (Object.values(dto).every((v) => v === undefined)) {
+      throw err(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, 'Tidak ada data yang diubah');
+    }
+    const nullFields = REQUIRED_OFFER.filter((f) => (dto as Record<string, unknown>)[f] === null);
+    if (nullFields.length > 0) {
+      throw err(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        `Kolom wajib tidak boleh null: ${nullFields.join(', ')}`,
+      );
+    }
+
     const bureau = await this.requireBureau(bureauUserId);
 
-    return await this.dataSource.transaction(async (manager) => {
-      const offer = await this.lockOwnOffer(manager, bureau.id, offerId);
-      const request = await manager.getRepository(TripRequest).findOneOrFail({ where: { id: offer.requestId }, lock: { mode: 'pessimistic_write' } });
-      this.assertOpen(request);
-      if (offer.status !== TripOfferStatus.SUBMITTED) {
-        throw err(HttpStatus.CONFLICT, ErrorCode.OFFER_STATUS_INVALID, 'Hanya penawaran yang masih aktif yang bisa direvisi');
-      }
-      if (offer.revisionCount >= MAX_OFFER_REVISIONS) {
-        throw err(HttpStatus.CONFLICT, ErrorCode.OFFER_STATUS_INVALID, `Revisi maksimal ${MAX_OFFER_REVISIONS} kali`);
-      }
-      if (dto.vehicleTypeId) await this.assertVehicleFits(manager, dto.vehicleTypeId, request.peopleCount);
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const offer = await this.lockOwnOffer(manager, bureau.id, offerId);
+        const request = await manager.getRepository(TripRequest).findOneOrFail({ where: { id: offer.requestId }, lock: { mode: 'pessimistic_write' } });
+        this.assertOpen(request);
+        if (offer.status !== TripOfferStatus.SUBMITTED) {
+          throw err(HttpStatus.CONFLICT, ErrorCode.OFFER_STATUS_INVALID, 'Hanya penawaran yang masih aktif yang bisa direvisi');
+        }
+        if (offer.revisionCount >= MAX_OFFER_REVISIONS) {
+          throw err(HttpStatus.CONFLICT, ErrorCode.OFFER_STATUS_INVALID, `Revisi maksimal ${MAX_OFFER_REVISIONS} kali`);
+        }
+        if (dto.vehicleTypeId) await this.assertVehicleFits(manager, dto.vehicleTypeId, request.peopleCount);
 
-      Object.assign(offer, dto);
-      delete (offer as Partial<TripOffer>).vehicleType;
-      delete (offer as Partial<TripOffer>).bureau;
-      offer.revisionCount += 1;
-      await manager.getRepository(TripOffer).save(offer);
+        Object.assign(offer, dto);
+        delete (offer as Partial<TripOffer>).vehicleType;
+        delete (offer as Partial<TripOffer>).bureau;
+        offer.revisionCount += 1;
+        await manager.getRepository(TripOffer).save(offer);
 
-      await this.notifications.create(
-        {
-          userId: request.userId,
-          type: NotificationType.OFFER_NEW,
-          title: 'Penawaran diperbarui',
-          body: `${bureau.companyName} memperbarui penawarannya.`,
-          refType: NotificationRefType.OFFER,
-          refId: offer.id,
-        },
-        manager,
-      );
-      return this.toOfferView(offer);
-    });
+        await this.notifications.create(
+          {
+            userId: request.userId,
+            type: NotificationType.OFFER_NEW,
+            title: 'Penawaran diperbarui',
+            body: `${bureau.companyName} memperbarui penawarannya.`,
+            refType: NotificationRefType.OFFER,
+            refId: offer.id,
+          },
+          manager,
+        );
+        return this.toOfferView(offer);
+      });
+    } catch (error) {
+      if (error instanceof AppException) throw error;
+      return rethrowDbError(error);
+    }
   }
 
   // ============================ RUNDOWN PENAWARAN ============================
   // Unggah/ganti gambar rundown. Hanya Biro pemilik, penawaran masih aktif, request masih terbuka.
   async uploadRundown(bureauUserId: string, offerId: string, file?: UploadedDocument) {
     const bureau = await this.requireBureau(bureauUserId);
-    // Kepemilikan dicek PALING DULU: penawaran Biro lain selalu 404, apa pun isi kirimannya
     if (!(await this.dataSource.getRepository(TripOffer).existsBy({ id: offerId, bureauId: bureau.id }))) throw notFound('Penawaran');
-    const prepared = this.rundownStorage.prepare(file); // lalu validasi file, sebelum menyentuh disk/database
+    const prepared = await this.rundownStorage.compress(this.rundownStorage.prepare(file));
 
     let newPath: string | null = null;
     let oldPath: string | null = null;
@@ -443,10 +489,10 @@ export class TripRequestsService {
         await manager.getRepository(TripOffer).update({ id: offer.id }, { rundownImagePath: newPath });
       });
     } catch (error) {
-      await this.rundownStorage.remove(newPath); // database gagal -> jangan tinggalkan file yatim
+      await this.rundownStorage.remove(newPath);
       throw error;
     }
-    await this.rundownStorage.remove(oldPath); // setelah commit
+    await this.rundownStorage.remove(oldPath);
     return { message: 'Rundown tersimpan', rundownUrl: `/offers/${offerId}/rundown` };
   }
 
@@ -454,6 +500,8 @@ export class TripRequestsService {
     const bureau = await this.requireBureau(bureauUserId);
     const oldPath = await this.dataSource.transaction(async (manager) => {
       const offer = await this.lockOwnOffer(manager, bureau.id, offerId);
+      const request = await manager.getRepository(TripRequest).findOneOrFail({ where: { id: offer.requestId } });
+      this.assertOpen(request);
       if (offer.status !== TripOfferStatus.SUBMITTED) {
         throw err(HttpStatus.CONFLICT, ErrorCode.OFFER_STATUS_INVALID, 'Rundown hanya bisa diubah pada penawaran yang masih aktif');
       }
@@ -464,7 +512,6 @@ export class TripRequestsService {
     return { message: 'Rundown dihapus' };
   }
 
-  // Siapa boleh melihat: Biro pemilik penawaran, Wisatawan pemilik request, atau Admin. Lainnya 404.
   async getRundownFile(user: JwtPayload, offerId: string) {
     const offer = await this.dataSource
       .getRepository(TripOffer)
@@ -474,7 +521,7 @@ export class TripRequestsService {
       (user.role === UserRole.ADMIN || offer.bureau.userId === user.sub || offer.request.userId === user.sub);
     if (!offer || !allowed || !offer.rundownImagePath) throw notFound('Rundown');
 
-    return { absolutePath: this.rundownStorage.absolutePath(offer.rundownImagePath), mime: this.rundownStorage.mimeOf(offer.rundownImagePath) };
+    return await this.rundownStorage.resolveReadableFile(offer.rundownImagePath);
   }
 
   async withdrawOffer(bureauUserId: string, offerId: string) {
@@ -492,7 +539,7 @@ export class TripRequestsService {
 
   async listMyOffers(bureauUserId: string, query: TripRequestQueryDto) {
     const bureau = await this.requireBureau(bureauUserId);
-    const [rows, total] = await this.dataSource
+    const qb = this.dataSource
       .getRepository(TripOffer)
       .createQueryBuilder('o')
       .innerJoinAndSelect('o.request', 'r')
@@ -501,10 +548,20 @@ export class TripRequestsService {
       .orderBy('o.createdAt', 'DESC')
       .addOrderBy('o.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit)
-      .getManyAndCount();
+      .take(query.limit);
+    if (query.status) qb.andWhere('r.status = :status', { status: query.status });
+
+    const [rows, total] = await qb.getManyAndCount();
     return paginate(
-      rows.map((o) => ({ ...this.toOfferView(o), request: { id: o.request.id, status: o.request.status, destination: o.request.destination.name, startDate: o.request.startDate } })),
+      rows.map((o) => ({
+        ...this.toOfferView(o),
+        request: {
+          id: o.request.id,
+          status: o.request.status,
+          destination: o.request.destination.name,
+          startDate: o.request.startDate,
+        },
+      })),
       total,
       query.page,
       query.limit,

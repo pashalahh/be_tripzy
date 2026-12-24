@@ -28,7 +28,8 @@ export interface PreparedTripImage {
 // agar baris database dan file di disk selalu menunjuk nama yang sama.
 export interface PlannedTripImage extends PreparedTripImage {
   fileName: string;
-  imagePath: string; // yang disimpan di kolom trip_images.image_path
+  imagePath: string;
+  compressed?: boolean;
 }
 
 // Urusan FILE foto trip saja (disk). Urusan database ada di service pemanggil.
@@ -78,6 +79,16 @@ export class TripImageStorageService {
     });
   }
 
+  async compressAll(planned: PlannedTripImage[]): Promise<PlannedTripImage[]> {
+    return await Promise.all(
+      planned.map(async (image) => {
+        if (image.compressed) return image;
+        const buffer = await this.compressTripImage(image.buffer, image.ext);
+        return { ...image, buffer, compressed: true };
+      }),
+    );
+  }
+
   // Langkah 3 - TULIS ke disk. Dipanggil sebagai langkah TERAKHIR di dalam transaksi database.
   // Jika satu file gagal ditulis, file yang sudah terlanjur ditulis dihapus lagi, lalu error dilempar
   // (sehingga transaksi database ikut dibatalkan).
@@ -89,9 +100,11 @@ export class TripImageStorageService {
     const written: PlannedTripImage[] = [];
     try {
       for (const image of planned) {
-      const compressed = await this.compressTripImage(image.buffer, image.ext);
-      await writeFile(join(this.tripsDir, image.fileName), compressed, { mode: 0o600 });
-      written.push(image);
+        const output = image.compressed
+          ? image.buffer
+          : await this.compressTripImage(image.buffer, image.ext);
+        await writeFile(join(this.tripsDir, image.fileName), output, { mode: 0o600 });
+        written.push(image);
       }
     } catch (error) {
       await this.removeQuietly(written.map((image) => image.imagePath));

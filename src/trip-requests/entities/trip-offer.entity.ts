@@ -3,7 +3,7 @@ import {
   PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
 } from 'typeorm';
 import { Bureau } from '../../bureaus/entities/bureau.entity.js';
-import { VehicleType } from '../../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../../vehicle-types/entities/vehicle-type.entity.js';
 import { TripRequest } from './trip-request.entity.js';
 import { TripOfferStatus } from '../enums/trip-request.enums.js';
 import { decimalTransformer } from '../../common/transformers/decimal.transformer.js';

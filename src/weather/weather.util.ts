@@ -8,16 +8,14 @@ export interface DayWeather {
   rainProbability: number | null;
 }
 
-// Kode cuaca WMO (dipakai Open-Meteo) -> 4 kondisi Tripzy
 export function mapWmoCode(code: number): WeatherCondition {
   if (code <= 1) return WeatherCondition.CERAH;
-  if (code <= 48) return WeatherCondition.BERAWAN; // 2-3 berawan, 45/48 berkabut
+  if (code <= 48) return WeatherCondition.BERAWAN;
   if ([51, 53, 55, 56, 57, 61, 80].includes(code)) return WeatherCondition.HUJAN_RINGAN;
   if ([63, 65, 66, 67, 81, 82, 95, 96, 99].includes(code)) return WeatherCondition.HUJAN_LEBAT;
   return WeatherCondition.BERAWAN;
 }
 
-// Saran perlengkapan otomatis (ikut dipakai di pengingat H-7/H-3/H-1)
 export function buildAdvice(day: Pick<DayWeather, 'weatherCondition' | 'tempMin' | 'tempMax' | 'rainProbability'>): string {
   const tips: string[] = [];
   switch (day.weatherCondition) {
@@ -38,7 +36,6 @@ export function buildAdvice(day: Pick<DayWeather, 'weatherCondition' | 'tempMin'
   return tips.join(', ').slice(0, 255);
 }
 
-// Daftar tanggal dari start sampai end (inklusif), dibatasi maxDays
 export function dateRange(start: string, end: string, maxDays = 14): string[] {
   const dates: string[] = [];
   const cursor = new Date(`${start}T00:00:00Z`);
@@ -50,6 +47,13 @@ export function dateRange(start: string, end: string, maxDays = 14): string[] {
   return dates;
 }
 
+// Menggeser YYYY-MM-DD sebanyak N hari (bisa negatif maupun positif)
+export function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 // Tanggal yang sama pada tahun-tahun sebelumnya. 29 Februari pada tahun bukan kabisat -> 28 Februari.
 export function sameDayYearsAgo(date: string, years: number): string {
   const year = Number(date.slice(0, 4)) - years;
@@ -58,10 +62,18 @@ export function sameDayYearsAgo(date: string, years: number): string {
   return `${year}-${monthDay === '02-29' && !isLeap ? '02-28' : monthDay}`;
 }
 
+// Menentukan selisih tahun minimum (>= 1) agar seluruh rentang tanggal berada <= cutoffDate (arsip tersedia)
+export function findArchiveBaseShift(dates: string[], cutoffDate: string): number {
+  const lastDate = dates[dates.length - 1];
+  let baseShift = 1;
+  while (sameDayYearsAgo(lastDate, baseShift) > cutoffDate) {
+    baseShift += 1;
+  }
+  return baseShift;
+}
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-// Klimatologi: rata-rata beberapa tahun lalu pada tanggal yang sama. Jujur diberi nama sendiri
-// (climatology-v1), BUKAN prakiraan, karena cuaca jauh hari ke depan memang tidak bisa dipastikan.
 export function aggregateClimatology(
   targetDates: string[],
   years: { tempMax: (number | null)[]; tempMin: (number | null)[]; precip: (number | null)[] }[],

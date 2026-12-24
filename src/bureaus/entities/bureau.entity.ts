@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToOne,
@@ -15,6 +16,7 @@ import { User } from '../../user/entities/user.entity.js';
 import { VerificationStatus } from '../enums/verification-status.enum.js';
 
 @Entity({ name: 'bureaus' })
+@Index('IDX_bureaus_verification_status', ['verificationStatus'])
 @Check(
   'CHK_bureaus_verification_status',
   `"verification_status" IN ('UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED')`,

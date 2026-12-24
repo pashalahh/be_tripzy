@@ -1,10 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { vi } from 'vitest';
 import { BureausService } from './bureaus.service.js';
 import { Bureau } from './entities/bureau.entity.js';
 import { VerificationStatus } from './enums/verification-status.enum.js';
+import { AppException } from '../common/exceptions/app.exception.js';
 
 describe('BureausService', () => {
   let service: BureausService;
@@ -82,7 +82,7 @@ describe('BureausService', () => {
 
     await expect(
       service.saveMyProfile('user-1', { companyName: 'PT Wirawan Tour' }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(AppException);
   });
 
   it('saveMyProfile: membuat profil baru (akun lama) dengan status UNVERIFIED', async () => {

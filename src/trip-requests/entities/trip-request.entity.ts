@@ -1,10 +1,10 @@
 import {
   Check, Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne,
-  PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
+  PrimaryGeneratedColumn, type Relation, UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity.js';
 import { Destination } from '../../destinations/entities/destination.entity.js';
-import { VehicleType } from '../../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../../vehicle-types/entities/vehicle-type.entity.js';
 import { TripRequestStatus } from '../enums/trip-request.enums.js';
 
 const STATUSES = Object.values(TripRequestStatus).map((v) => `'${v}'`).join(', ');

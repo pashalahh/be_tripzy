@@ -1,6 +1,13 @@
 import {
-  Check, Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne,
-  PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
+  Check, 
+  Column, 
+  CreateDateColumn, 
+  Entity, 
+  Index, 
+  JoinColumn, 
+  ManyToOne,
+  PrimaryGeneratedColumn, 
+  type Relation, Unique, UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity.js';
 

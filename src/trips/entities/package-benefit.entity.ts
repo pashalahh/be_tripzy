@@ -15,6 +15,7 @@ import { Trip } from './trip.entity.js';
 // Benefit yang didapat peserta (diketik bebas Biro). Dimiliki oleh SATU trip ATAU SATU penawaran.
 @Entity({ name: 'package_benefits' })
 @Index('IDX_package_benefits_trip', ['tripId'])
+@Index('IDX_package_benefits_offer', ['offerId'])
 @Check(
   'CHK_package_benefits_one_owner',
   `("trip_id" IS NOT NULL AND "offer_id" IS NULL) OR ("trip_id" IS NULL AND "offer_id" IS NOT NULL)`,

@@ -1,16 +1,11 @@
 import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-  type Relation,
-  UpdateDateColumn,
+  Column, CreateDateColumn, Entity, JoinColumn, ManyToOne,
+  PrimaryGeneratedColumn, type Relation, UpdateDateColumn, Index,
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity.js';
 
 @Entity({ name: 'password_reset_tokens' })
+@Index('IDX_password_reset_tokens_user_created', ['userId', 'createdAt'])
 export class PasswordResetToken {
   @PrimaryGeneratedColumn('uuid')
   id: string;

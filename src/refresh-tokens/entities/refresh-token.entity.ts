@@ -13,6 +13,8 @@ import { User } from '../../user/entities/user.entity.js';
 
 @Entity({ name: 'refresh_tokens' })
 @Index('IDX_refresh_tokens_user_id', ['userId'])
+@Index('IDX_refresh_tokens_user_revoked', ['userId', 'revoked'])
+@Index('IDX_refresh_tokens_expires_at', ['expiresAt'])
 export class RefreshToken {
   @PrimaryGeneratedColumn('uuid')
   id: string;

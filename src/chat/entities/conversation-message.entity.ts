@@ -1,6 +1,6 @@
 import {
-  Check, Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne,
-  PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
+  Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne,
+  PrimaryGeneratedColumn, type Relation,
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity.js';
 import { Conversation } from './conversation.entity.js';

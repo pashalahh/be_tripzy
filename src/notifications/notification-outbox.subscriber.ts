@@ -5,8 +5,6 @@ import { NotificationDelivery } from './entities/notification-delivery.entity.js
 import { DeliveryChannel } from './enums/delivery.enums.js';
 import { NotificationType } from './enums/notification-type.enum.js';
 
-// Jenis notifikasi yang JUGA dikirim lewat email. Sisanya (mis. chat, request baru ke semua Biro)
-// cukup push dan lonceng di aplikasi, supaya kotak masuk email pengguna tidak dibanjiri.
 export const EMAIL_TYPES: ReadonlySet<NotificationType> = new Set([
   NotificationType.PAYMENT_PAID,
   NotificationType.BOOKING_NEW,
@@ -28,13 +26,12 @@ export function channelsFor(type: NotificationType): DeliveryChannel[] {
   return EMAIL_TYPES.has(type) ? [DeliveryChannel.EMAIL, DeliveryChannel.PUSH] : [DeliveryChannel.PUSH];
 }
 
-// Setiap kali sebuah notifikasi DISIMPAN, baris "kotak keluar" untuk email/push ikut disimpan
-// lewat manager YANG SAMA. Jika transaksinya rollback, baris kotak keluar ikut batal.
-// Pengiriman sungguhan dilakukan terpisah oleh NotificationDeliveryService setelah commit.
 @Injectable()
 export class NotificationOutboxSubscriber implements EntitySubscriberInterface<Notification> {
   constructor(dataSource: DataSource) {
-    dataSource.subscribers.push(this);
+    if (!dataSource.subscribers.includes(this)) {
+      dataSource.subscribers.push(this);
+    }
   }
 
   listenTo() {

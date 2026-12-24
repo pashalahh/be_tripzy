@@ -34,9 +34,9 @@ export const PERMISSION_CATALOG: CatalogPermission[] = [
   { code: 'role.read', action: 'read', subject: 'Role', roles: ['ADMIN'], description: 'Melihat role dan penugasannya' },
   { code: 'permission.read', action: 'read', subject: 'Permission', roles: ['ADMIN'], description: 'Melihat daftar permission' },
   // Sensitif: hanya SUPERADMIN
-  { code: 'role.manage', action: 'manage', subject: 'Role', roles: [], description: 'Membuat/mengubah/menghapus role dan isi permission-nya' },
-  { code: 'role.assign', action: 'assign', subject: 'Role', roles: [], description: 'Memberi/mencabut role pada pengguna' },
-  { code: 'rbac.audit', action: 'read', subject: 'AuditLog', roles: [], description: 'Melihat audit log perubahan role/permission' },
+  { code: 'role.manage', action: 'manage', subject: 'Role', roles: ['ADMIN'], description: 'Membuat/mengubah/menghapus role dan isi permission-nya' },
+  { code: 'role.assign', action: 'assign', subject: 'Role', roles: ['ADMIN'], description: 'Memberi/mencabut role pada pengguna' },
+  { code: 'rbac.audit', action: 'read', subject: 'AuditLog', roles: ['ADMIN'], description: 'Melihat audit log perubahan role/permission' },
 
   // ----- Biro (ABAC lewat CASL: syarat kepemilikan dari kolom conditions) -----
   { code: 'trip.create', action: 'create', subject: 'Trip', roles: ['BIRO'], description: 'Membuat trip' },
@@ -64,8 +64,7 @@ export const PERMISSION_CATALOG: CatalogPermission[] = [
 ];
 
 export const SYSTEM_ROLES: { name: string; baseRole: BaseRole; description: string }[] = [
-  { name: 'SUPERADMIN', baseRole: 'ADMIN', description: 'Admin penuh, termasuk kelola role dan permission' },
-  { name: 'ADMIN', baseRole: 'ADMIN', description: 'Admin operasional (tanpa kelola role/permission)' },
+  { name: 'ADMIN', baseRole: 'ADMIN', description: 'Admin penuh, termasuk kelola role dan permission' },
   { name: 'BIRO', baseRole: 'BIRO', description: 'Biro perjalanan' },
   { name: 'WISATAWAN', baseRole: 'WISATAWAN', description: 'Wisatawan' },
 ];

@@ -1,6 +1,13 @@
 import {
-  Check, Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne,
-  PrimaryGeneratedColumn, type Relation, Unique, UpdateDateColumn,
+  Check, 
+  Column, 
+  CreateDateColumn, 
+  Entity, 
+  Index, 
+  JoinColumn, 
+  ManyToOne,
+  PrimaryGeneratedColumn, 
+  type Relation, Unique,
 } from 'typeorm';
 import { Notification } from './notification.entity.js';
 import { DeliveryChannel, DeliveryStatus } from '../enums/delivery.enums.js';

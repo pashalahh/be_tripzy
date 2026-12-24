@@ -15,12 +15,17 @@ describe('AdminBookingsService', () => {
   let booking: Record<string, unknown>;
 
   const qb = {
+    withDeleted: vi.fn().mockReturnThis(), 
     innerJoinAndSelect: vi.fn().mockReturnThis(),
+    leftJoinAndSelect: vi.fn().mockReturnThis(), 
+    where: vi.fn().mockReturnThis(), 
     orderBy: vi.fn().mockReturnThis(),
+    addOrderBy: vi.fn().mockReturnThis(), 
     skip: vi.fn().mockReturnThis(),
     take: vi.fn().mockReturnThis(),
     andWhere: vi.fn().mockReturnThis(),
     getManyAndCount: vi.fn(),
+    getOne: vi.fn(() => bookingRepo.findOne()), //meneruskan ke bookingRepo.findOne agar test lama langsung cocok
   };
   const bookingRepo = { createQueryBuilder: vi.fn(() => qb), findOne: vi.fn(), save: vi.fn(async (x) => x) };
   const paymentRepo = { find: vi.fn(), update: vi.fn() };

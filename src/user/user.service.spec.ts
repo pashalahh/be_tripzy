@@ -20,6 +20,7 @@ describe('UserService', () => {
     findAndCount: vi.fn(),
     findOne: vi.fn(),
     findOneBy: vi.fn(),
+    count: vi.fn().mockResolvedValue(2),
     create: vi.fn((data) => data),
     save: vi.fn((data) => Promise.resolve(data)),
     merge: vi.fn((target, data) => Object.assign(target, data)),
@@ -31,9 +32,11 @@ describe('UserService', () => {
 
   // Transaction palsu: langsung menjalankan isi callback
   const manager = { softDelete: vi.fn() };
-  Object.assign(userRepository, {
-    manager: { transaction: vi.fn((callback) => callback(manager)) },
-  });
+ const repoManager = {
+    transaction: vi.fn((callback) => callback(manager)),
+    query: vi.fn().mockResolvedValue([{ exists: false }]), // <-- BARU: untuk cek booking/trip aktif (BR-12)
+  };
+  Object.assign(userRepository, { manager: repoManager });
 
   const dataUser = {
     name: 'Rani',
@@ -44,6 +47,7 @@ describe('UserService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    repoManager.query.mockResolvedValue([{ exists: false }]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -134,7 +138,7 @@ describe('UserService', () => {
 
     await service.delete('user-1', 'admin-1');
 
-    expect(userRepository.softDelete).toHaveBeenCalledWith('user-1');
+    expect(manager.softDelete).toHaveBeenCalledWith(User, { id: 'user-1' });
     expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith('user-1');
   });
 

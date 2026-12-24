@@ -8,6 +8,7 @@ import { BureauDocument } from './entities/bureau-document.entity.js';
 import { DocumentType } from './enums/document-type.enum.js';
 import { VerificationStatus } from './enums/verification-status.enum.js';
 import { UserRole } from '../user/enums/user-role.enum.js';
+import { DataSource } from 'typeorm';
 
 // File system palsu: test tidak menulis file sungguhan
 vi.mock('fs/promises', () => ({
@@ -37,7 +38,8 @@ describe('BureauDocumentsService', () => {
   };
   const bureauRepository = {
     findOneBy: vi.fn(),
-    save: vi.fn((data) => Promise.resolve(data)),
+    findOne: vi.fn((...args: unknown[]) => bureauRepository.findOneBy(...args)),
+    save: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -58,6 +60,10 @@ describe('BureauDocumentsService', () => {
         { provide: getRepositoryToken(BureauDocument), useValue: documentRepository },
         { provide: getRepositoryToken(Bureau), useValue: bureauRepository },
         { provide: ConfigService, useValue: { get: () => undefined } },
+        { provide: DataSource, useValue: { transaction: vi.fn((cb: (manager: unknown) => unknown) =>
+          cb({getRepository: (entity: unknown) =>entity === Bureau ? bureauRepository : documentRepository,}),
+        ),},
+        },
       ],
     }).compile();
 
@@ -125,7 +131,7 @@ describe('BureauDocumentsService', () => {
   });
 
   it('upload LAINNYA dibatasi maksimal 5 file (409)', async () => {
-    documentRepository.find.mockResolvedValue(new Array(5).fill({ id: 'x', filePath: '/private/docs/x.pdf' }));
+    documentRepository.find.mockResolvedValue(Array.from({ length: 5 }, () => ({ id: 'x', filePath: '/private/docs/x.pdf' })));
 
     await expect(service.upload('user-1', DocumentType.LAINNYA, pdf())).rejects.toMatchObject({
       status: 409,

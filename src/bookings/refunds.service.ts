@@ -85,11 +85,14 @@ export class RefundsService {
   }
 
   // Satu pesanan. Dipakai penjadwal dan tombol Admin "Proses refund otomatis".
-  async processOne(bookingId: string): Promise<RefundOutcome> {
-    const claim = await this.claim(bookingId);
+  // Jika gagal, refund_status tetap PENDING supaya Admin bisa menanganinya secara manual.
+  async processOne(
+    bookingId: string,
+    options: { force?: boolean } = {},
+  ): Promise<RefundOutcome> {
+    const claim = await this.claim(bookingId, options.force === true);
     if (!claim) return 'SKIPPED';
 
-    // Langkah 2: panggil Midtrans DI LUAR transaksi
     const result = await this.gateway.refundTransaction({
       orderId: claim.orderId,
       amount: claim.amount,
@@ -100,8 +103,8 @@ export class RefundsService {
     return await this.settle(claim, result.success, result.retryable, result.message);
   }
 
-  // Langkah 1: klaim pesanan (kunci baris + beri "sewa")
-  private async claim(bookingId: string): Promise<Claim | null> {
+  // Langkah 1: klaim pesanan untuk diproses. Transaksi singkat untuk mengunci baris agar tidak diproses ganda.
+  private async claim(bookingId: string, force = false): Promise<Claim | null> {
     return await this.dataSource.transaction(async (manager) => {
       const booking = await manager
         .getRepository(Booking)
@@ -109,15 +112,16 @@ export class RefundsService {
       if (!booking) return null;
 
       if (booking.refundStatus !== RefundStatus.PENDING || !booking.refundAmount || booking.refundAmount <= 0) return null;
-      if (booking.refundAttempts >= MAX_REFUND_ATTEMPTS) return null;
+      // Saat dipicu manual oleh Admin (force = true), lewati batas MAX_REFUND_ATTEMPTS
+      if (!force && booking.refundAttempts >= MAX_REFUND_ATTEMPTS) return null;
       if (booking.refundProcessingAt && Date.now() - booking.refundProcessingAt.getTime() < LEASE_MINUTES * 60_000) {
-        return null; // sedang diproses proses lain
+        return null;
       }
 
       const payment = await manager
         .getRepository(Payment)
         .findOne({ where: { bookingId, status: PaymentStatus.SETTLEMENT }, order: { paidAt: 'DESC' } });
-      if (!payment) return null; // tidak ada pembayaran lunas yang bisa dikembalikan lewat API
+      if (!payment) return null;
 
       booking.refundAttempts += 1;
       booking.refundProcessingAt = new Date();
@@ -189,12 +193,16 @@ export class RefundsService {
       });
 
       if (giveUp) {
+        const body = booking.refundAccount
+          ? `Dana Rp ${claim.amount} akan ditransfer manual oleh Admin ke rekening yang Anda berikan.`
+          : `Dana Rp ${claim.amount} akan diproses manual oleh Admin. Admin akan menghubungi Anda untuk meminta rekening tujuan refund.`;
+
         await this.notifications.create(
           {
             userId: claim.userId,
             type: NotificationType.REFUND_UPDATE,
             title: 'Refund sedang diproses Admin',
-            body: `Dana Rp ${claim.amount} akan ditransfer manual oleh Admin ke rekening yang Anda berikan.`,
+            body,
             refType: NotificationRefType.BOOKING,
             refId: claim.bookingId,
           },

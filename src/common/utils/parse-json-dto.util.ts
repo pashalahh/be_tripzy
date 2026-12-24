@@ -5,9 +5,10 @@ import { AppException } from '../exceptions/app.exception.js';
 import { ErrorCode } from '../constants/error-code.constant.js';
 import { validationExceptionFactory } from './validation-exception.factory.js';
 
-// Request multipart/form-data (ada file) tidak bisa membawa JSON bersarang secara langsung.
-// Cara umum: isi data dikirim sebagai TEKS JSON di satu field (mis. "data"), lalu dibaca di sini.
-// Hasilnya divalidasi dengan aturan yang SAMA seperti body JSON biasa (whitelist + pesan per kolom).
+const MAX_JSON_FIELD_BYTES = 100 * 1024; // 100 KB
+
+// Mem-parsing dan memvalidasi field string JSON pada request multipart/form-data
+// menggunakan aturan class-validator yang sama ketatnya dengan ValidationPipe global.
 export function parseJsonDto<T extends object>(
   dtoClass: ClassConstructor<T>,
   raw: unknown,
@@ -19,6 +20,15 @@ export function parseJsonDto<T extends object>(
       ErrorCode.VALIDATION_ERROR,
       `Field "${fieldName}" wajib diisi (teks JSON)`,
       [{ field: fieldName, message: `Field "${fieldName}" wajib diisi (teks JSON)` }],
+    );
+  }
+
+  if (Buffer.byteLength(raw, 'utf8') > MAX_JSON_FIELD_BYTES) {
+    throw new AppException(
+      HttpStatus.PAYLOAD_TOO_LARGE,
+      ErrorCode.FILE_TOO_LARGE,
+      `Field "${fieldName}" melebihi ukuran maksimal`,
+      [{ field: fieldName, message: `Field "${fieldName}" terlalu besar` }],
     );
   }
 

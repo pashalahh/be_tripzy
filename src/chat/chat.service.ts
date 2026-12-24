@@ -14,6 +14,7 @@ import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 import { paginate } from '../common/utils/paginate.util.js';
+import { PUBLIC_DETAIL_STATUSES, TripStatus } from '../trips/enums/trip-status.enum.js';
 
 type Side = 'TOURIST' | 'BUREAU';
 const MAX_ANNOUNCEMENT_RECIPIENTS = 500;
@@ -34,7 +35,14 @@ export class ChatService {
     }
     if (dto.tripId) {
       const trip = await this.dataSource.getRepository(Trip).findOneBy({ id: dto.tripId, bureauId: bureau.id });
-      if (!trip) throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Trip tidak ditemukan pada Biro ini');
+      const viewable =
+        !!trip &&
+        (trip.isCustom
+          ? trip.ownerUserId === touristId
+          : !trip.isHidden && [...PUBLIC_DETAIL_STATUSES, TripStatus.COMPLETED].includes(trip.status));
+      if (!viewable) {
+        throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Trip tidak ditemukan pada Biro ini');
+      }
     }
 
     const conversation = await this.ensureConversation(this.dataSource.manager, touristId, bureau.id, dto.tripId ?? null);
@@ -109,25 +117,41 @@ export class ChatService {
   async listMessages(userId: string, conversationId: string, query: MessageQueryDto) {
     await this.requireParticipant(this.dataSource.manager, conversationId, userId);
 
-    const rows = await this.dataSource
+    const qb = this.dataSource
       .getRepository(ConversationMessage)
       .createQueryBuilder('m')
       .where('m.conversationId = :conversationId', { conversationId })
-      .andWhere(query.before ? 'm.createdAt < :before' : '1=1', { before: query.before })
       .orderBy('m.createdAt', 'DESC')
-      .addOrderBy('m.id', 'ASC')
-      .take(query.limit + 1)
-      .getMany();
+      .addOrderBy('m.id', 'DESC')
+      .take(query.limit + 1);
 
+    if (query.before && query.beforeId) {
+      qb.andWhere('(m.createdAt < :before OR (m.createdAt = :before AND m.id < :beforeId))', {
+        before: query.before,
+        beforeId: query.beforeId,
+      });
+    } else if (query.before) {
+      qb.andWhere('m.createdAt < :before', { before: query.before });
+    }
+
+    const rows = await qb.getMany();
     const hasMore = rows.length > query.limit;
     const items = rows.slice(0, query.limit);
+    const last = items[items.length - 1];
+
     return {
       items: items.map((m) => ({
-        id: m.id, senderId: m.senderId, mine: m.senderId === userId, kind: m.kind, body: m.body,
-        tripId: m.tripId, bookingId: m.bookingId, createdAt: m.createdAt,
+        id: m.id,
+        senderId: m.senderId,
+        mine: m.senderId === userId,
+        kind: m.kind,
+        body: m.body,
+        tripId: m.tripId,
+        bookingId: m.bookingId,
+        createdAt: m.createdAt,
       })),
-      // Kirim nextBefore ini sebagai ?before= untuk memuat pesan yang lebih lama
-      nextBefore: hasMore ? items[items.length - 1].createdAt : null,
+      nextBefore: hasMore ? last.createdAt : null,
+      nextBeforeId: hasMore ? last.id : null,
     };
   }
 
@@ -175,7 +199,7 @@ export class ChatService {
             userId: recipientId,
             type: NotificationType.CHAT_NEW,
             title: 'Pesan baru',
-            body: `${side === 'TOURIST' ? sender?.name : bureau.companyName}: ${dto.body.slice(0, 80)}`,
+            body: `${side === 'TOURIST' ? (sender?.name ?? 'Pengguna') : bureau.companyName}: ${dto.body.slice(0, 80)}`,
             refType: NotificationRefType.CONVERSATION,
             refId: conversation.id,
           },
@@ -239,11 +263,15 @@ export class ChatService {
   async announce(bureauUserId: string, tripId: string, dto: SendMessageDto) {
     const bureau = await this.dataSource.getRepository(Bureau).findOneBy({ userId: bureauUserId });
     const trip = bureau ? await this.dataSource.getRepository(Trip).findOneBy({ id: tripId, bureauId: bureau.id }) : null;
-    // Trip Biro lain dibuat tampak "tidak ada"
     if (!bureau || !trip) throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Trip tidak ditemukan');
 
     const recipients: { user_id: string }[] = await this.dataSource.query(
-      `SELECT DISTINCT user_id FROM bookings WHERE trip_id = $1 AND status = 'PAID' AND deleted_at IS NULL LIMIT $2`,
+      `SELECT DISTINCT b.user_id
+         FROM bookings b
+         JOIN users u ON u.id = b.user_id
+        WHERE b.trip_id = $1 AND b.status = 'PAID' AND b.deleted_at IS NULL
+          AND u.is_active = true AND u.deleted_at IS NULL
+        LIMIT $2`,
       [tripId, MAX_ANNOUNCEMENT_RECIPIENTS],
     );
 
@@ -251,7 +279,11 @@ export class ChatService {
       for (const { user_id } of recipients) {
         const conversation = await this.ensureConversation(manager, user_id, bureau.id, tripId);
         await this.insertMessage(manager, conversation, {
-          senderId: bureauUserId, kind: MessageKind.ANNOUNCEMENT, body: dto.body, tripId, side: 'BUREAU',
+          senderId: bureauUserId,
+          kind: MessageKind.ANNOUNCEMENT,
+          body: dto.body,
+          tripId,
+          side: 'BUREAU',
         });
         await this.notifications.create(
           {

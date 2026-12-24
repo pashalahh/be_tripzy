@@ -5,7 +5,6 @@ import { vi } from 'vitest';
 import { AdminTripsService } from './admin-trips.service.js';
 import { Trip } from './entities/trip.entity.js';
 import { TripViewService } from './trip-view.service.js';
-import { Bureau } from '../bureaus/entities/bureau.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { NotificationRefType, NotificationType } from '../notifications/enums/notification-type.enum.js';
 

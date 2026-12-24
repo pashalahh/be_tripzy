@@ -6,7 +6,7 @@ import { UserService } from '../user/user.service.js';
 import { UserRole } from '../user/enums/user-role.enum.js';
 import { Category } from '../categories/entities/category.entity.js';
 import { Destination } from '../destinations/entities/destination.entity.js';
-import { VehicleType } from '../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../vehicle-types/entities/vehicle-type.entity.js';
 import { slugify } from '../common/utils/slug.util.js';
 import { RbacSeederService } from '../rbac/rbac-seeder.service.js';
 

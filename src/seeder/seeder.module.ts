@@ -4,7 +4,7 @@ import { SeederService } from './seeder.service.js';
 import { UserModule } from '../user/user.module.js';
 import { Category } from '../categories/entities/category.entity.js';
 import { Destination } from '../destinations/entities/destination.entity.js';
-import { VehicleType } from '../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../vehicle-types/entities/vehicle-type.entity.js';
 
 @Module({
   imports: [

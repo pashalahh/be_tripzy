@@ -14,6 +14,7 @@ import { Booking } from './booking.entity.js';
 
 // Riwayat setiap perubahan status pesanan. Hanya ditambah dan dibaca (tidak diubah/dihapus).
 @Entity({ name: 'booking_logs' })
+@Index('IDX_booking_logs_created', ['createdAt'])
 @Index('IDX_booking_logs_booking_created', ['bookingId', 'createdAt'])
 export class BookingLog {
   @PrimaryGeneratedColumn('uuid')

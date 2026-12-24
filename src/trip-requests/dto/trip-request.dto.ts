@@ -1,15 +1,36 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID,
-  Matches, Max, MaxLength, Min, MinLength,
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsNotEmpty, 
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
 } from 'class-validator';
 import { IsDateOnly } from '../../common/decorators/is-date-only.decorator.js';
 import { PHONE_ID_REGEX } from '../../common/constants/regex.constant.js';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { TripRequestStatus } from '../enums/trip-request.enums.js';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+// <-- WAJIB tetap ada (dipakai di notes, description, contactName)
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+// <-- BARU (dipakai di places & facilities)
+const trimArray = ({ value }: { value: unknown }) =>
+  Array.isArray(value)
+    ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
+    : value;
 
 export class CreateTripRequestDto {
   @IsUUID('4', { message: 'ID destinasi tidak valid' })
@@ -36,9 +57,11 @@ export class CreateTripRequestDto {
 
   // Tempat yang ingin dikunjungi (opsional)
   @IsOptional()
+  @Transform(trimArray) 
   @IsArray({ message: 'Tempat harus berupa daftar' })
   @ArrayMaxSize(10, { message: 'Maksimal 10 tempat' })
   @IsString({ each: true })
+  @IsNotEmpty({ each: true, message: 'Nama tempat tidak boleh kosong' }) 
   @MaxLength(100, { each: true, message: 'Nama tempat maksimal 100 karakter' })
   places?: string[];
 
@@ -68,10 +91,12 @@ export class CreateOfferDto {
   @Max(1_000_000_000, { message: 'Harga terlalu besar' })
   pricePerPerson: number;
 
+  @Transform(trimArray) 
   @IsArray({ message: 'Fasilitas harus berupa daftar' })
   @ArrayMinSize(1, { message: 'Minimal 1 fasilitas' })
   @ArrayMaxSize(20, { message: 'Maksimal 20 fasilitas' })
   @IsString({ each: true })
+  @IsNotEmpty({ each: true, message: 'Fasilitas tidak boleh kosong' }) 
   @MaxLength(100, { each: true, message: 'Tiap fasilitas maksimal 100 karakter' })
   facilities: string[];
 

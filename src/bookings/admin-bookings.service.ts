@@ -32,10 +32,12 @@ export class AdminBookingsService {
 
     const qb = this.bookingRepository
       .createQueryBuilder('b')
+      .withDeleted()
       .innerJoinAndSelect('b.user', 'u')
       .innerJoinAndSelect('b.trip', 't')
-      // Refund yang menunggu: yang paling lama menunggu tampil paling atas
+      .where('b.deletedAt IS NULL')
       .orderBy('b.createdAt', query.refundStatus === RefundStatus.PENDING ? 'ASC' : 'DESC')
+      .addOrderBy('b.id', 'ASC')
       .skip(skip)
       .take(take);
 
@@ -69,10 +71,16 @@ export class AdminBookingsService {
 
   // Detail lengkap, termasuk rekening tujuan refund (hanya Admin yang melihatnya)
   async findOne(id: string) {
-    const booking = await this.bookingRepository.findOne({
-      where: { id },
-      relations: { user: true, trip: true, passengers: true, pickupPoint: true },
-    });
+    const booking = await this.bookingRepository
+      .createQueryBuilder('b')
+      .withDeleted()
+      .innerJoinAndSelect('b.user', 'u')
+      .innerJoinAndSelect('b.trip', 't')
+      .leftJoinAndSelect('b.passengers', 'p')
+      .leftJoinAndSelect('b.pickupPoint', 'pp')
+      .where('b.id = :id', { id })
+      .andWhere('b.deletedAt IS NULL')
+      .getOne();
     if (!booking) {
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Pesanan tidak ditemukan');
     }
@@ -133,7 +141,21 @@ export class AdminBookingsService {
         );
       }
 
+      // Cegah double refund jika cron auto-refund sedang menghubungi Midtrans
+      const LEASE_MS = 5 * 60_000;
+      if (
+        booking.refundProcessingAt &&
+        Date.now() - booking.refundProcessingAt.getTime() < LEASE_MS
+      ) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.CONFLICT,
+          'Refund otomatis sedang diproses ke Midtrans. Tunggu beberapa saat lalu cek ulang statusnya.',
+        );
+      }
+
       booking.refundStatus = RefundStatus.REFUNDED;
+      booking.refundProcessingAt = null;
       await manager.getRepository(Booking).save(booking);
 
       await manager

@@ -17,6 +17,7 @@ import { ChatService } from '../chat/chat.service.js';
 import { NotificationRefType, NotificationType } from '../notifications/enums/notification-type.enum.js';
 import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
+import {TripStatus} from "../trips/enums/trip-status.enum.js";
 
 interface ApplyResult {
   changed: boolean;
@@ -77,7 +78,19 @@ export class PaymentsService {
       const active = attempts.find((p) => p.status === PaymentStatus.PENDING);
       if (active) {
         if (active.snapToken) return { payment: active, booking, reused: true };
-        throw new AppException(HttpStatus.CONFLICT, ErrorCode.PAYMENT_IN_PROGRESS, 'Pembayaran sedang disiapkan, coba lagi sebentar');
+
+        const STALE_PENDING_MS = 60_000;
+        const createdMs = active.createdAt ? active.createdAt.getTime() : Date.now();
+        if (Date.now() - createdMs < STALE_PENDING_MS) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCode.PAYMENT_IN_PROGRESS,
+            'Pembayaran sedang disiapkan, coba lagi sebentar',
+          );
+        }
+
+        // Sisa request sebelumnya yang crash sebelum mendapat token: tutup agar user bisa coba lagi
+        await paymentRepo.update({ id: active.id }, { status: PaymentStatus.FAILED });
       }
 
       const payment = await paymentRepo.save(
@@ -277,20 +290,28 @@ export class PaymentsService {
   // Uang sudah masuk. Apa yang terjadi pada pesanan bergantung pada keadaannya sekarang.
   private async onSettled(manager: EntityManager, booking: Booking, trip: Trip | null, payment: Payment) {
     // A. Normal: pesanan masih menunggu pembayaran
-    if (booking.status === BookingStatus.PENDING_PAYMENT) {
-      let fits = true;
+   if (booking.status === BookingStatus.PENDING_PAYMENT) {
+      // Trip yang sudah CANCELLED atau COMPLETED tidak boleh menerima pelunasan baru
+      const tripActive =
+        !!trip &&
+        (!trip.status || [TripStatus.PUBLISHED, TripStatus.CLOSED].includes(trip.status));
 
-      // Batas bayar baru saja lewat tetapi penjadwal belum sempat menghanguskan: kursi mungkin
-      // sudah diberikan ke orang lain. Hitung ulang dengan trip terkunci agar tidak ada kursi dobel.
-      if (booking.expiresAt.getTime() <= Date.now()) {
+      let fits = tripActive;
+
+      if (fits && booking.expiresAt.getTime() <= Date.now()) {
         const reserved = await this.seats.countReserved(booking.tripId, manager, booking.id);
-        fits = !!trip && reserved + booking.participantCount <= trip.capacity;
+        fits = reserved + booking.participantCount <= trip!.capacity;
       }
 
       if (fits) {
         await this.markPaid(manager, booking, trip, payment);
       } else {
-        await this.markLatePayment(manager, booking, payment, BookingStatus.EXPIRED);
+        await this.markLatePayment(
+          manager,
+          booking,
+          payment,
+          booking.expiresAt.getTime() <= Date.now() ? BookingStatus.EXPIRED : BookingStatus.CANCELLED,
+        );
       }
       return;
     }

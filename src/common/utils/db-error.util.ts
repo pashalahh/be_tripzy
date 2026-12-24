@@ -3,11 +3,8 @@ import { QueryFailedError } from 'typeorm';
 import { ErrorCode } from '../constants/error-code.constant.js';
 import { AppException } from '../exceptions/app.exception.js';
 
-// Kode error PostgreSQL yang sering muncul dan artinya bagi pengguna
-//   23505 unique_violation  : data kembar (mis. dua permintaan serentak membuat data yang sama)
-//   23503 foreign_key_violation : data masih dipakai tabel lain / mengacu ke data yang tidak ada
-//   23514 check_violation   : melanggar aturan CHECK di database
-//   23502 not_null_violation: kolom wajib kosong
+// Menerjemahkan kode error PostgreSQL umum (23505, 23503, 23514, 23502, 22P02)
+// menjadi AppException yang ramah pengguna alih-alih melempar 500 Internal Server Error.
 export function rethrowDbError(error: unknown): never {
   if (error instanceof QueryFailedError) {
     const code = (error.driverError as { code?: string } | undefined)?.code;
@@ -26,7 +23,7 @@ export function rethrowDbError(error: unknown): never {
         'Data ini masih dipakai oleh data lain (misalnya pemesanan), sehingga tidak dapat diubah atau dihapus.',
       );
     }
-    if (code === '23514' || code === '23502') {
+    if (code === '23514' || code === '23502' || code === '22P02') {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
         ErrorCode.VALIDATION_ERROR,

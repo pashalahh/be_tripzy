@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { vi } from 'vitest';
 import { CategoriesService } from './categories.service.js';
 import { Category } from './entities/category.entity.js';
+import { AppException } from '../common/exceptions/app.exception.js';
 
 describe('CategoriesService', () => {
   let service: CategoriesService;
@@ -43,9 +43,9 @@ describe('CategoriesService', () => {
     expect(result.slug).toBe('alam-bebas');
   });
 
-  it('findOne melempar NotFoundException jika tidak ada', async () => {
+  it('findOne melempar AppException jika tidak ada', async () => {
     categoryRepository.findOneBy.mockResolvedValue(null);
 
-    await expect(service.findOne('id-tidak-ada')).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('id-tidak-ada')).rejects.toThrow(AppException);
   });
 });

@@ -10,6 +10,7 @@ describe('BookingLogsService', () => {
   const qb = {
     leftJoinAndSelect: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
+    addOrderBy: vi.fn().mockReturnThis(),
     skip: vi.fn().mockReturnThis(),
     take: vi.fn().mockReturnThis(),
     andWhere: vi.fn().mockReturnThis(),

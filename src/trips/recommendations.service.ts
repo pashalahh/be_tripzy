@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Trip } from './entities/trip.entity.js';
@@ -12,6 +12,8 @@ import { WeatherService } from '../weather/weather.service.js';
 import { VerificationStatus } from '../bureaus/enums/verification-status.enum.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { addDaysWib, todayWib } from '../common/utils/wib-date.util.js';
+import { AppException } from '../common/exceptions/app.exception.js';
+import { ErrorCode } from '../common/constants/error-code.constant.js';
 
 export interface RecommendedTrip {
   trip: TripCardView;
@@ -31,7 +33,16 @@ export class RecommendationsService {
     private readonly weather: WeatherService,
   ) {}
 
+
   async recommend(query: RecommendationQueryDto): Promise<{ items: RecommendedTrip[]; total: number }> {
+    if (query.dateFrom && query.dateTo && query.dateFrom > query.dateTo) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        'dateFrom tidak boleh setelah dateTo',
+        [{ field: 'dateFrom', message: 'dateFrom tidak boleh setelah dateTo' }],
+      );
+    }
     const today = todayWib();
 
     const qb = this.tripRepository

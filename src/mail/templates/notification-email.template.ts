@@ -6,10 +6,14 @@ export interface NotificationEmailInput {
   body: string | null;
 }
 
+const sanitizeHeader = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+const formatHtmlBody = (value: string) => escapeHtml(value).replace(/\r?\n/g, '<br>');
+
 // Email notifikasi umum (pembayaran, pengingat, refund, dst.). Semua teks dari luar di-escape.
 export function buildNotificationEmail({ name, title, body }: NotificationEmailInput) {
-  const subject = `Tripzy: ${title}`;
-  const text = [`Halo ${name},`, '', title, ...(body ? ['', body] : []), '', 'Buka aplikasi Tripzy untuk detail lengkap.'].join('\n');
+  const safeTitle = sanitizeHeader(title);
+  const subject = `Tripzy: ${safeTitle}`;
+  const text = [`Halo ${name},`, '', safeTitle, ...(body ? ['', body] : []), '', 'Buka aplikasi Tripzy untuk detail lengkap.'].join('\n');
 
   const html = `<!doctype html>
 <html lang="id">
@@ -18,8 +22,8 @@ export function buildNotificationEmail({ name, title, body }: NotificationEmailI
       <tr><td>
         <h2 style="margin:0 0 16px;color:#0f766e;">Tripzy</h2>
         <p>Halo ${escapeHtml(name)},</p>
-        <p style="font-weight:bold;">${escapeHtml(title)}</p>
-        ${body ? `<p>${escapeHtml(body)}</p>` : ''}
+        <p style="font-weight:bold;">${escapeHtml(safeTitle)}</p>
+        ${body ? `<p>${formatHtmlBody(body)}</p>` : ''}
         <p style="font-size:13px;color:#6b7280;">Buka aplikasi Tripzy untuk detail lengkap.</p>
       </td></tr>
     </table>

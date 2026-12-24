@@ -14,7 +14,7 @@ import {
 } from 'typeorm';
 import { Bureau } from '../../bureaus/entities/bureau.entity.js';
 import { Destination } from '../../destinations/entities/destination.entity.js';
-import { VehicleType } from '../../vehicle_types/entities/vehicle-type.entity.js';
+import { VehicleType } from '../../vehicle-types/entities/vehicle-type.entity.js';
 import { User } from '../../user/entities/user.entity.js';
 import { decimalTransformer } from '../../common/transformers/decimal.transformer.js';
 import { TripStatus } from '../enums/trip-status.enum.js';
@@ -116,7 +116,7 @@ export class Trip {
   @Column({ name: 'is_custom', type: 'boolean', default: false })
   isCustom: boolean;
 
-  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => User, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'owner_user_id' })
   owner: Relation<User> | null;
 

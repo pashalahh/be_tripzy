@@ -12,7 +12,7 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { paginate } from '../common/utils/paginate.util.js';
 import { rethrowDbError } from '../common/utils/db-error.util.js';
 
-const SUPERADMIN = 'SUPERADMIN';
+const FULL_ADMIN_ROLE = 'ADMIN';
 const err = (status: HttpStatus, code: ErrorCode, message: string) => new AppException(status, code, message);
 const notFound = (what: string) => err(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, `${what} tidak ditemukan`);
 
@@ -147,8 +147,10 @@ export class RolesService {
   async setPermissions(actor: JwtPayload, id: string, dto: SetRolePermissionsDto) {
     return await this.dataSource.transaction(async (manager) => {
       const role = await this.lockRole(manager, id);
-      if (role.name === SUPERADMIN) {
-        throw err(HttpStatus.CONFLICT, ErrorCode.CONFLICT, 'Izin SUPERADMIN tidak bisa diubah (selalu semua izin)');
+      if (role.name === FULL_ADMIN_ROLE) {
+        throw err(
+          HttpStatus.CONFLICT, 
+          ErrorCode.CONFLICT, 'Izin FULL_ADMIN tidak bisa diubah (selalu semua izin)');
       }
       const wanted = [...new Set(dto.permissionCodes)];
       const wantedIds = await this.resolveCodes(manager, wanted);
@@ -215,9 +217,18 @@ export class RolesService {
       const held: unknown[] = await manager.query(`SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`, [userId, roleId]);
       if (held.length === 0) throw notFound('Penugasan role');
 
-      if (role.name === SUPERADMIN) {
-        const [{ holders }]: { holders: number }[] = await manager.query(`SELECT COUNT(*)::int AS holders FROM user_roles WHERE role_id = $1`, [roleId]);
-        if (holders <= 1) throw err(HttpStatus.CONFLICT, ErrorCode.CONFLICT, 'SUPERADMIN terakhir tidak boleh dicabut, sistem akan terkunci');
+      if (role.name === FULL_ADMIN_ROLE) {
+        const [{ holders }]: { holders: number }[] = await manager.query(
+          `SELECT COUNT(*)::int AS holders FROM user_roles WHERE role_id = $1`,
+          [roleId],
+        );
+        if (holders <= 1) {
+          throw err(
+            HttpStatus.CONFLICT,
+            ErrorCode.CONFLICT,
+            'Role ADMIN terakhir pada penugasan eksplisit tidak boleh dicabut',
+          );
+        }
       }
       await manager.query(`DELETE FROM user_roles WHERE user_id = $1 AND role_id = $2`, [userId, roleId]);
       await this.audit(manager, actor, 'ROLE_REVOKED', 'USER', userId, { role: role.name });

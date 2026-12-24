@@ -74,10 +74,15 @@ export class UserAvatarService {
       quality: 80,
     });
 
-    const fileName = `${randomUUID()}.${detected.ext}`;
-    await mkdir(this.avatarsDir, { recursive: true, mode: 0o700 });
-    await writeFile(join(this.avatarsDir, fileName), file.buffer, { mode: 0o600 });
+    // Pakai hasil kompresi (bukan file.buffer mentah!)
+    const outputBuffer = Buffer.isBuffer(processed) ? processed : processed.buffer;
+    const outputExt = Buffer.isBuffer(processed) ? detected.ext : (processed.ext ?? detected.ext);
+    const cleanExt = outputExt.replace(/^\./, '');
 
+    const fileName = `${randomUUID()}.${cleanExt}`;
+    await mkdir(this.avatarsDir, { recursive: true, mode: 0o700 });
+    await writeFile(join(this.avatarsDir, fileName), outputBuffer, { mode: 0o600 });
+    
     const oldPath = user.avatarPath;
     user.avatarPath = `/uploads/avatars/${fileName}`;
 

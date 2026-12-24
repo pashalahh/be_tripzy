@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { ChatbotMessage } from './entities/chatbot-message.entity.js';
@@ -9,6 +9,22 @@ import { STATIC_REPLIES, detectLocalIntent } from './chatbot-fallback.js';
 import { RecommendationsService } from '../trips/recommendations.service.js';
 import { RecommendationQueryDto } from '../trips/dto/recommendation-query.dto.js';
 import { AppException } from '../common/exceptions/app.exception.js';
+import { ErrorCode } from '../common/constants/error-code.constant.js';
+
+const MAX_BUDGET_IDR = 1_000_000_000;
+const MAX_PEOPLE = 100;
+
+const sanitizeBudget = (v: unknown): number | undefined => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  const n = Math.round(v);
+  return n > 0 && n <= MAX_BUDGET_IDR ? n : undefined;
+};
+
+const sanitizePeople = (v: unknown): number | undefined => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  const n = Math.trunc(v);
+  return n >= 1 && n <= MAX_PEOPLE ? n : undefined;
+};
 
 @Injectable()
 export class ChatbotService {
@@ -21,13 +37,25 @@ export class ChatbotService {
   ) {}
 
   async message(userId: string, dto: ChatbotMessageDto) {
-    const sessionId = dto.sessionId ?? randomUUID();
     const repo = this.dataSource.getRepository(ChatbotMessage);
 
-    // Pesan pengguna disimpan dulu, jadi tidak hilang walau AI gagal menjawab
+    // Jika melanjutkan sesi, pastikan sesi tersebut ada DAN milik pengguna ini (anti session hijacking)
+    let sessionId: string;
+    if (dto.sessionId) {
+      const existing = await repo.findOne({
+        where: { sessionId: dto.sessionId },
+        select: { id: true, userId: true },
+      });
+      if (!existing || existing.userId !== userId) {
+        throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Sesi chatbot tidak ditemukan');
+      }
+      sessionId = dto.sessionId;
+    } else {
+      sessionId = randomUUID();
+    }
+
     await repo.save(repo.create({ userId, sessionId, sender: ChatSender.USER, message: dto.message }));
 
-    // 1) Model AI. 2) Jika tidak tersedia -> cadangan aturan lokal (tetap menjawab hal dasar).
     let reply: string;
     let intent: string | null;
     let confidence: number | null;
@@ -40,8 +68,8 @@ export class ChatbotService {
       reply = result.reply;
       intent = result.intent;
       confidence = result.confidence;
-      budget = typeof result.entities?.budget === 'number' ? result.entities.budget : undefined;
-      people = typeof result.entities?.people === 'number' ? result.entities.people : undefined;
+      budget = sanitizeBudget(result.entities?.budget);
+      people = sanitizePeople(result.entities?.people);
     } catch (error) {
       if (!(error instanceof AppException)) throw error;
       source = 'fallback';
@@ -53,28 +81,43 @@ export class ChatbotService {
       people = local.people;
     }
 
-    // Pencarian trip: lengkapi jawaban dengan hasil rekomendasi NYATA dari database
     let trips: Awaited<ReturnType<RecommendationsService['recommend']>>['items'] = [];
     if (intent === 'cari_trip') {
       const query = Object.assign(new RecommendationQueryDto(), { budget, people: people ?? 1, limit: 3 });
       trips = (await this.recommendations.recommend(query)).items;
       if (source === 'fallback') {
-        reply = trips.length > 0 ? STATIC_REPLIES.cari_trip : 'Belum ada trip yang cocok dengan kriteria itu. Coba naikkan budget atau ubah jumlah orang.';
+        reply =
+          trips.length > 0
+            ? STATIC_REPLIES.cari_trip
+            : 'Belum ada trip yang cocok dengan kriteria itu. Coba naikkan budget atau ubah jumlah orang.';
       }
     }
 
-    await repo.save(repo.create({ userId, sessionId, sender: ChatSender.BOT, message: reply, intent, confidence }));
+    await repo.save(
+      repo.create({
+        userId,
+        sessionId,
+        sender: ChatSender.BOT,
+        message: reply,
+        intent: intent ? intent.slice(0, 40) : null,
+        confidence: confidence !== null && confidence >= 0 && confidence <= 1 ? confidence : null,
+      }),
+    );
     this.logger.debug(`Chatbot ${source} intent=${intent}`);
     return { sessionId, reply, intent, confidence, source, trips };
   }
 
-  // Riwayat satu sesi. Sesi milik orang lain tidak muncul (kosong).
+  // Ambil 200 pesan TERBARU lalu urutkan kronologis (lama -> baru) untuk tampilan chat
   async history(userId: string, sessionId: string) {
     const rows = await this.dataSource.getRepository(ChatbotMessage).find({
       where: { userId, sessionId },
-      order: { createdAt: 'ASC', id: 'ASC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
       take: 200,
     });
-    return { sessionId, items: rows.map((m) => ({ id: m.id, sender: m.sender, message: m.message, intent: m.intent, createdAt: m.createdAt })) };
+    rows.reverse();
+    return {
+      sessionId,
+      items: rows.map((m) => ({ id: m.id, sender: m.sender, message: m.message, intent: m.intent, createdAt: m.createdAt })),
+    };
   }
 }

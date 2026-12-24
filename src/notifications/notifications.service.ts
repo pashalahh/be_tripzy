@@ -8,6 +8,8 @@ import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
 
+const MAX_TITLE_LENGTH = 150;
+
 export interface CreateNotificationInput {
   userId: string;
   type: NotificationType;
@@ -24,17 +26,15 @@ export class NotificationsService {
     private readonly notificationRepository: Repository<Notification>,
   ) {}
 
-  // Dipanggil modul lain saat ada kejadian (verifikasi Biro, booking baru, dst.).
-  // manager (opsional) dipakai jika dipanggil di dalam transaction, supaya
-  // notifikasi hanya tersimpan jika proses utamanya berhasil.
   async create(input: CreateNotificationInput, manager?: EntityManager): Promise<Notification> {
     const repo = manager ? manager.getRepository(Notification) : this.notificationRepository;
+    const title = input.title.trim().slice(0, MAX_TITLE_LENGTH);
 
     return await repo.save(
       repo.create({
         userId: input.userId,
         type: input.type,
-        title: input.title,
+        title,
         body: input.body ?? null,
         refType: input.refType ?? null,
         refId: input.refId ?? null,
@@ -42,7 +42,6 @@ export class NotificationsService {
     );
   }
 
-  // Kotak masuk milik sendiri (terbaru di atas)
   async findMine(userId: string, query: NotificationQueryDto) {
     const [items, total] = await this.notificationRepository.findAndCount({
       where: query.unreadOnly ? { userId, isRead: false } : { userId },
@@ -53,7 +52,6 @@ export class NotificationsService {
     return paginate(items, total, query.page, query.limit);
   }
 
-  // Angka untuk titik merah di ikon lonceng
   async countUnread(userId: string): Promise<{ unreadCount: number }> {
     const unreadCount = await this.notificationRepository.count({
       where: { userId, isRead: false },
@@ -61,14 +59,14 @@ export class NotificationsService {
     return { unreadCount };
   }
 
-  // Selalu dicari berdasarkan id DAN pemilik, sehingga notifikasi orang lain
-  // tidak bisa disentuh (hasilnya 404, bukan 403, supaya keberadaannya tidak bocor).
   async markAsRead(id: string, userId: string): Promise<Notification> {
     const notification = await this.notificationRepository.findOneBy({ id, userId });
 
     if (!notification) {
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Notifikasi tidak ditemukan');
     }
+
+    if (notification.isRead) return notification;
 
     notification.isRead = true;
     return await this.notificationRepository.save(notification);

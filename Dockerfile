@@ -1,33 +1,44 @@
 # ---- Tahap 1: build (butuh devDependencies untuk compile TypeScript) ----
-# Node 24: dibutuhkan @firebase/util (engines >= 24.12) dan membawa npm 11 yang menyelesaikan
-# dependensi proyek ini dengan benar (npm 10 bawaan Node 22 gagal membuat package-lock baru).
 FROM node:24-alpine AS build
 WORKDIR /app
+
+# Salin manifest dependensi dulu agar layer npm ci di-cache selama package-lock.json tidak berubah
 COPY package*.json ./
 RUN npm ci
+
+# Salin source code lalu compile ke /app/dist
 COPY . .
 RUN npm run build
 
-# ---- Tahap 2: image akhir (kecil, hanya yang dibutuhkan saat berjalan) ----
+# ---- Tahap 2: image produksi (kecil, aman, dan mendukung graceful shutdown) ----
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+
+# Pasang tini sebagai PID 1 init agar sinyal SIGTERM diteruskan ke Node.js dan proses zombie dibersihkan
+RUN apk add --no-cache tini
+
 COPY package*.json ./
-# argon2 memakai modul native, tetapi paketnya SUDAH membawa binary siap pakai untuk Alpine (musl)
-# x64 / arm64 / armv7, jadi TIDAK perlu python3/make/g++. npm ci di image ini otomatis memakai binary itu.
-# Jika suatu saat build gagal dengan pesan "node-gyp ... not found" (arsitektur tidak umum), pasang alat
-# kompilasi HANYA sementara: ganti baris RUN di bawah dengan
-#   RUN apk add --no-cache --virtual .build-deps python3 make g++ \
-#       && npm ci --omit=dev && npm cache clean --force \
-#       && apk del .build-deps
 RUN npm ci --omit=dev && npm cache clean --force
+
+# Salin hasil build tetap milik root:root (read-only bagi user runtime "node")
 COPY --from=build /app/dist ./dist
 
-# Folder dokumen privat, dimiliki user "node" (bukan root)
-RUN mkdir -p /app/storage/private && chown -R node:node /app
-USER node
+# Salin script entrypoint, bersihkan line-ending Windows (\r\n -> \n), lalu beri izin eksekusi
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+    && chmod 755 /usr/local/bin/docker-entrypoint.sh
 
+# Hanya direktori upload privat yang diberi izin tulis untuk user "node"
+RUN mkdir -p /app/storage/private \
+    && chown -R node:node /app/storage/private
+
+USER node
 EXPOSE 3000
-# Saat container start: jalankan migrasi yang belum dijalankan, lalu start aplikasi.
-# Jika tidak ada migrasi baru, langkah pertama selesai tanpa mengubah apa pun.
-CMD ["sh", "-c", "node node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run && node dist/main.js"]
+
+# Healthcheck bawaan image memakai fetch Node.js (selaras dengan docker-compose)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
+CMD ["node", "dist/main.js"]

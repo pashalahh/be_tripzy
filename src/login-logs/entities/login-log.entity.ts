@@ -14,6 +14,7 @@ import { UserRole } from '../../user/enums/user-role.enum.js';
 // Catatan setiap percobaan login. Tabel ini hanya ditambah dan dibaca (tidak diubah/dihapus).
 @Entity({ name: 'login_logs' })
 @Index('IDX_login_logs_email_created_at', ['email', 'createdAt'])
+@Index('IDX_login_logs_created_at', ['createdAt'])
 export class LoginLog {
   @PrimaryGeneratedColumn('uuid')
   id: string;

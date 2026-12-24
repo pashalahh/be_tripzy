@@ -1,5 +1,6 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { LoginLogsService } from './login-logs.service.js';
 import { LoginLogQueryDto } from './dto/login-log-query.dto.js';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
@@ -19,8 +20,10 @@ import { UserRole } from '../user/enums/user-role.enum.js';
 export class LoginLogsController {
   constructor(private readonly loginLogsService: LoginLogsService) {}
 
+  // Mengambil daftar riwayat percobaan login dengan filter tanggal WIB, email, dan status
   @ApiOperation({ summary: 'Log login (filter tanggal WIB, email, berhasil/gagal)' })
   @Get()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   findAll(@Query() query: LoginLogQueryDto) {
     return this.loginLogsService.findAll(query);
   }

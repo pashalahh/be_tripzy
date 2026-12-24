@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common'; // <-- BARU: tambah HttpStatus
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, Repository } from 'typeorm';
 import { BookingLog } from './entities/booking-log.entity.js';
 import { BookingStatus } from './enums/booking.enums.js';
 import { BookingLogQueryDto } from './dto/booking-log-query.dto.js';
+import { AppException } from '../common/exceptions/app.exception.js'; // <-- BARU
+import { ErrorCode } from '../common/constants/error-code.constant.js'; // <-- BARU
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
 import { endOfDayWib, startOfDayWib } from '../common/utils/wib-date.util.js';
 
@@ -41,12 +43,23 @@ export class BookingLogsService {
 
   // Daftar log untuk Admin (FR-D06): baca saja, filter, paginasi
   async findAll(query: BookingLogQueryDto) {
+    // <-- BARU: tolak jika rentang tanggal terbalik
+    if (query.dateFrom && query.dateTo && query.dateFrom > query.dateTo) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        'dateFrom tidak boleh setelah dateTo',
+        [{ field: 'dateFrom', message: 'dateFrom tidak boleh setelah dateTo' }],
+      );
+    }
+
     const { skip, take } = toSkipTake(query);
 
     const qb = this.logRepository
       .createQueryBuilder('log')
       .leftJoinAndSelect('log.booking', 'booking')
       .orderBy('log.createdAt', 'DESC')
+      .addOrderBy('log.id', 'ASC') // <-- BARU: tie-breaker agar paginasi tidak lompat/dobel
       .skip(skip)
       .take(take);
 

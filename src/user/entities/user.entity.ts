@@ -8,12 +8,14 @@ import {
   PrimaryGeneratedColumn,
   type Relation,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 import { UserRole } from '../enums/user-role.enum.js';
 import { Bureau } from '../../bureaus/entities/bureau.entity.js';
 
 @Entity({ name: 'users' })
 @Check('CHK_users_role', `"role" IN ('WISATAWAN', 'BIRO', 'ADMIN')`)
+@Index('UQ_users_email_active', ['email'], { unique: true, where: '"deleted_at" IS NULL' })
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -21,7 +23,7 @@ export class User {
   @Column({ type: 'varchar', length: 100 })
   name: string;
 
-  @Column({ type: 'varchar', length: 150, unique: true })
+  @Column({ type: 'varchar', length: 150})
   email: string;
 
   @Column({ type: 'varchar', length: 20 })

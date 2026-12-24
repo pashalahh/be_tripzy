@@ -380,7 +380,19 @@ export class AuthService {
       throw invalidOtp;
     }
 
-    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+    // Increment attempts secara ATOMIK di PostgreSQL SEBELUM verifikasi Argon2.
+    // Jika 20 request paralel masuk bersamaan, PostgreSQL menjamin maksimal 5 yang bisa lolos.
+    const claimed = await this.resetTokenRepository
+      .createQueryBuilder()
+      .update(PasswordResetToken)
+      .set({ attempts: () => 'attempts + 1' })
+      .where('id = :id AND used_at IS NULL AND expires_at > NOW() AND attempts < :max', {
+        id: record.id,
+        max: OTP_MAX_ATTEMPTS,
+      })
+      .execute();
+
+    if (!claimed.affected) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
         ErrorCode.OTP_TOO_MANY_ATTEMPTS,
@@ -390,16 +402,10 @@ export class AuthService {
 
     const otpMatch = await verifySecret(record.otpHash, resetpassworddto.otp);
     if (!otpMatch) {
-      record.attempts += 1;
-      await this.resetTokenRepository.save(record);
       throw invalidOtp;
     }
 
-    // Password baru + OTP ditandai terpakai + semua refresh token dicabut = SATU transaksi.
-    // Baris OTP dikunci di dalamnya, jadi dua permintaan reset serentak dengan OTP yang sama
-    // tidak bisa sama-sama berhasil.
     await this.applyNewPassword(user.id, resetpassworddto.newPassword, record.id);
-
     return { message: 'Password berhasil direset' };
   }
 
