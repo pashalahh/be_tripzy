@@ -86,11 +86,12 @@ describe.skipIf(!enabled)('Fitur lanjutan (E2E, PostgreSQL asli)', () => {
   beforeAll(async () => {
     Object.assign(process.env, {
       NODE_ENV: 'development', JWT_SECRET: 'x'.repeat(40), THROTTLE_ENABLED: 'false', SCHEDULER_ENABLED: 'false',
-      MIDTRANS_MODE: 'mock', MIDTRANS_SERVER_KEY: SERVER_KEY,
       DB_HOST: process.env.E2E_DB_HOST, DB_PORT: process.env.E2E_DB_PORT ?? '5432',
       DB_USERNAME: process.env.E2E_DB_USER ?? 'postgres', DB_PASSWORD: process.env.E2E_DB_PASS ?? 'x',
       DB_DATABASE: process.env.E2E_DB_NAME ?? 'tripzy_test', DB_SYNCHRONIZE: 'true',
       UPLOAD_PRIVATE_DIR: `${STORAGE}/private`, ADMIN_PASSWORD: ADMIN_PASS, ADMIN_EMAIL,
+      MIDTRANS_MODE: 'mock', MIDTRANS_SERVER_KEY: SERVER_KEY, MIDTRANS_SIGNATURE_KEY: SERVER_KEY,
+      MAIL_HOST: '', MAIL_USER: '', MAIL_PASSWORD: '', FIREBASE_SERVICE_ACCOUNT_JSON: '', FIREBASE_SERVICE_ACCOUNT_PATH: '',
     });
     delete process.env.AI_SERVICE_URL;
     rmSync(STORAGE, { recursive: true, force: true });
@@ -416,9 +417,9 @@ describe.skipIf(!enabled)('Fitur lanjutan (E2E, PostgreSQL asli)', () => {
       await http.post('/devices').set(auth(b.token)).send({ token, platform: 'ANDROID' }).expect(201);
       expect((await one('SELECT user_id FROM device_tokens WHERE token=$1', [token])).user_id).toBe(b.id);
       await http.post('/devices').set(auth(b.token)).send({ token: 'pendek', platform: 'ANDROID' }).expect(400);
-      await http.delete(`/devices/${token}`).set(auth(a.token)).expect(200); // bukan miliknya: tidak menghapus
+      await http.post('/devices/unregister').set(auth(a.token)).send({ token }).expect(200); // bukan miliknya: tidak menghapus
       expect((await one('SELECT COUNT(*)::int c FROM device_tokens WHERE token=$1', [token])).c).toBe(1);
-      await http.delete(`/devices/${token}`).set(auth(b.token)).expect(200);
+      await http.post('/devices/unregister').set(auth(b.token)).send({ token }).expect(200);
       expect((await one('SELECT COUNT(*)::int c FROM device_tokens WHERE token=$1', [token])).c).toBe(0);
     });
   });

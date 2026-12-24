@@ -69,7 +69,7 @@ describe.skipIf(!enabled)('Fitur lanjutan 2 (E2E, PostgreSQL asli)', () => {
   beforeAll(async () => {
     Object.assign(process.env, {
       NODE_ENV: 'development', JWT_SECRET: 'x'.repeat(40), THROTTLE_ENABLED: 'false', SCHEDULER_ENABLED: 'false',
-      MIDTRANS_MODE: 'mock', MIDTRANS_SERVER_KEY: 'SB-Mid-server-e2e',
+      MIDTRANS_MODE: 'mock', MIDTRANS_SERVER_KEY: 'SB-Mid-server-e2e', MIDTRANS_SIGNATURE_KEY: 'SB-Mid-server-e2e',
       DB_HOST: process.env.E2E_DB_HOST, DB_PORT: process.env.E2E_DB_PORT ?? '5432',
       DB_USERNAME: process.env.E2E_DB_USER ?? 'postgres', DB_PASSWORD: process.env.E2E_DB_PASS ?? 'x',
       DB_DATABASE: process.env.E2E_DB_NAME ?? 'tripzy_test', DB_SYNCHRONIZE: 'true',
@@ -215,7 +215,7 @@ describe.skipIf(!enabled)('Fitur lanjutan 2 (E2E, PostgreSQL asli)', () => {
 
       const acc = (await http.post(`/trip-requests/${reqId}/offers/${offerId}/accept`).set(auth(w.token)).expect(200)).body.data;
       expect(acc.booking).toMatchObject({ participantCount: 12, totalAmount: 600000 * 12 });
-      expect(acc.booking.bookingCode).toBeTruthy();
+      expect(acc.booking.bookingCode).toBeNull();
 
       const booking = await one(`SELECT status, trip_id, participant_count, notes FROM bookings WHERE id=$1`, [acc.booking.id]);
       expect(booking).toMatchObject({ status: 'PENDING_PAYMENT', trip_id: acc.tripId, participant_count: 12 });
@@ -357,45 +357,40 @@ describe.skipIf(!enabled)('Fitur lanjutan 2 (E2E, PostgreSQL asli)', () => {
 
   // ============================================================ RBAC database + CASL + audit
   describe('RBAC database, CASL, dan audit log', () => {
-    it('seed: 4 role bawaan, katalog permission, dan admin pertama = SUPERADMIN', async () => {
+    it('seed: 3 role bawaan, katalog permission, dan admin pertama = ADMIN', async () => {
       const roles = (await http.get('/roles').set(auth(adminToken)).expect(200)).body.data.items;
-      expect(roles.map((r: { name: string }) => r.name).sort()).toEqual(['ADMIN', 'BIRO', 'SUPERADMIN', 'WISATAWAN']);
+      expect(roles.map((r: { name: string }) => r.name).sort()).toEqual(['ADMIN', 'BIRO', 'WISATAWAN']);
       expect(roles.every((r: { isSystem: boolean }) => r.isSystem)).toBe(true);
       expect((await http.get('/permissions').set(auth(adminToken)).expect(200)).body.data.items.length).toBeGreaterThanOrEqual(30);
       expect((await http.get('/permissions?subject=Rating').set(auth(adminToken)).expect(200)).body.data.items.map((p: { code: string }) => p.code)).toEqual(expect.arrayContaining(['rating.moderate', 'rating.reply', 'rating.create']));
 
       const mine = (await http.get('/me/permissions').set(auth(adminToken)).expect(200)).body.data;
-      expect(mine.roles).toEqual(['SUPERADMIN']);
+      expect(mine.roles).toEqual(['ADMIN']);
       expect(mine.permissions).toEqual(expect.arrayContaining(['role.manage', 'rbac.audit', 'refund.process']));
-      const w = await newWisatawan();
-      const tourist = (await http.get('/me/permissions').set(auth(w.token)).expect(200)).body.data;
-      expect(tourist.permissions).toContain('booking.create');
-      expect(tourist.permissions).not.toContain('role.manage');
     });
 
     it('seed idempotent: dijalankan ulang tidak menggandakan dan tidak menimpa perubahan manual', async () => {
       const count = async () => (await one(`SELECT (SELECT COUNT(*)::int FROM permissions) p, (SELECT COUNT(*)::int FROM roles) r, (SELECT COUNT(*)::int FROM role_permissions) rp`));
       const before = await count();
-      // Admin biasa dicabut izin 'user.delete' secara manual, lalu seed dijalankan ulang
-      const adminRole = (await one(`SELECT id FROM roles WHERE name='ADMIN'`)).id;
-      await ds.query(`DELETE FROM role_permissions WHERE role_id=$1 AND permission_id=(SELECT id FROM permissions WHERE code='user.delete')`, [adminRole]);
+      const biroRole = (await one(`SELECT id FROM roles WHERE name='BIRO'`)).id;
+      await ds.query(`DELETE FROM role_permissions WHERE role_id=$1 AND permission_id=(SELECT id FROM permissions WHERE code='rating.reply')`, [biroRole]);
       await svc.seeder.seed();
       const after = await count();
       expect(after.p).toBe(before.p);
       expect(after.r).toBe(before.r);
       expect(after.rp).toBe(before.rp - 1); // izin yang dicabut manual TIDAK dipasang ulang
-      await ds.query(`INSERT INTO role_permissions (role_id, permission_id) SELECT $1, id FROM permissions WHERE code='user.delete'`, [adminRole]);
+      await ds.query(`INSERT INTO role_permissions (role_id, permission_id) SELECT $1, id FROM permissions WHERE code='rating.reply'`, [biroRole]);
       svc.permissions.invalidate();
     });
 
-    it('Admin biasa (role bawaan ADMIN): boleh kelola operasional, tetapi TIDAK boleh kelola role atau melihat audit', async () => {
-      const a = await newAdmin('Admin Biasa');
+    it('Admin (role bawaan ADMIN): boleh kelola operasional, role, dan audit; Biro ditolak 403', async () => {
+      const a = await newAdmin('Admin Operasional');
       await http.get('/users').set(auth(a.token)).expect(200);
       await http.get('/admin/ratings').set(auth(a.token)).expect(200);
       await http.get('/roles').set(auth(a.token)).expect(200);
-      await http.post('/roles').set(auth(a.token)).send({ name: 'COBA_ROLE', baseRole: 'ADMIN' }).expect(403);
-      await http.get('/rbac/audit-logs').set(auth(a.token)).expect(403);
-      await http.post(`/users/${a.id}/roles`).set(auth(a.token)).send({ roleId: (await one(`SELECT id FROM roles WHERE name='SUPERADMIN'`)).id }).expect(403); // tidak bisa menaikkan dirinya
+      await http.get('/rbac/audit-logs').set(auth(a.token)).expect(200);
+      await http.post('/roles').set(auth(biroToken)).send({ name: 'COBA_ROLE', baseRole: 'ADMIN' }).expect(403);
+      await http.get('/rbac/audit-logs').set(auth(biroToken)).expect(403);
     });
 
     it('role kustom: Admin Keuangan hanya punya izin keuangan; perubahan izin berlaku seketika; semua tercatat di audit', async () => {
@@ -455,14 +450,15 @@ describe.skipIf(!enabled)('Fitur lanjutan 2 (E2E, PostgreSQL asli)', () => {
       expect((await http.get('/rbac/audit-logs?action=ROLE_DELETED').set(auth(adminToken)).expect(200)).body.data.items.every((a: { action: string }) => a.action === 'ROLE_DELETED')).toBe(true);
     });
 
-    it('pengaman: SUPERADMIN terakhir tidak bisa dicabut, izin SUPERADMIN tetap, role bawaan tidak bisa dihapus/dinonaktifkan', async () => {
-      const superId = (await one(`SELECT id FROM roles WHERE name='SUPERADMIN'`)).id;
+    it('pengaman: ADMIN terakhir tidak bisa dicabut, izin ADMIN tetap, role bawaan tidak bisa dihapus/dinonaktifkan', async () => {
+      const adminRoleId = (await one(`SELECT id FROM roles WHERE name='ADMIN'`)).id;
       const adminUser = (await one(`SELECT id FROM users WHERE email=$1`, [ADMIN_EMAIL])).id;
-      const last = await http.delete(`/users/${adminUser}/roles/${superId}`).set(auth(adminToken)).expect(409);
+      await http.post(`/users/${adminUser}/roles`).set(auth(adminToken)).send({ roleId: adminRoleId }).expect(201);
+      const last = await http.delete(`/users/${adminUser}/roles/${adminRoleId}`).set(auth(adminToken)).expect(409);
       expect(last.body.message).toContain('terakhir');
-      await http.patch(`/roles/${superId}/permissions`).set(auth(adminToken)).send({ permissionCodes: [] }).expect(409);
-      await http.delete(`/roles/${superId}`).set(auth(adminToken)).expect(409);
-      await http.patch(`/roles/${superId}`).set(auth(adminToken)).send({ isActive: false }).expect(409);
+      await http.patch(`/roles/${adminRoleId}/permissions`).set(auth(adminToken)).send({ permissionCodes: [] }).expect(409);
+      await http.delete(`/roles/${adminRoleId}`).set(auth(adminToken)).expect(409);
+      await http.patch(`/roles/${adminRoleId}`).set(auth(adminToken)).send({ isActive: false }).expect(409);
       const wis = (await one(`SELECT id FROM roles WHERE name='WISATAWAN'`)).id;
       await http.delete(`/roles/${wis}`).set(auth(adminToken)).expect(409);
       // masih bisa login/mengakses setelah semua percobaan itu

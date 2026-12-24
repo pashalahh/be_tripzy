@@ -84,7 +84,7 @@ describe.skipIf(!enabled)('Booking & Pembayaran (E2E, PostgreSQL asli)', () => {
   beforeAll(async () => {
     Object.assign(process.env, {
       NODE_ENV: 'development', JWT_SECRET: 'x'.repeat(40), THROTTLE_ENABLED: 'false', SCHEDULER_ENABLED: 'false',
-      MIDTRANS_MODE: 'mock', MIDTRANS_SERVER_KEY: SERVER_KEY,
+      MIDTRANS_MODE: 'mock', MIDTRANS_SERVER_KEY: SERVER_KEY, MIDTRANS_SIGNATURE_KEY: SERVER_KEY,
       DB_HOST: process.env.E2E_DB_HOST, DB_PORT: process.env.E2E_DB_PORT ?? '5432',
       DB_USERNAME: process.env.E2E_DB_USER ?? 'postgres', DB_PASSWORD: process.env.E2E_DB_PASS ?? 'x',
       DB_DATABASE: process.env.E2E_DB_NAME ?? 'tripzy_test', DB_SYNCHRONIZE: 'true',

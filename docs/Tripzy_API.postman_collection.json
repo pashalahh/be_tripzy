@@ -9145,10 +9145,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code = 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Status code = 201 (email soft-deleted boleh daftar ulang)', () => pm.response.to.have.status(201));",
                   "pm.test('Waktu respons < 3000 ms', () => pm.expect(pm.response.responseTime).to.be.below(3000));",
                   "const json = pm.response.json();",
-                  "pm.test('Format error: statusCode=409 & errorCode=EMAIL_TAKEN', () => { pm.expect(json.success).to.eql(false); pm.expect(json.statusCode).to.eql(409); pm.expect(json.errorCode).to.eql('EMAIL_TAKEN'); pm.expect(json).to.have.property('message'); });"
+                  "pm.test('Format sukses: success=true & statusCode=201', () => { pm.expect(json.success).to.eql(true); pm.expect(json.statusCode).to.eql(201); });"
                 ]
               }
             }
@@ -9506,9 +9506,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 400 && json.errorCode === 'FILE_REQUIRED') {",
+                  "if (!pm.collectionVariables.get('tripId') || (pm.response.code === 400 && json.errorCode === 'FILE_REQUIRED')) {",
                   "  pm.collectionVariables.set('photoGallery', 'false');",
-                  "  pm.test.skip('File belum dipilih: buka tab Body, klik Select Files pada baris file, lalu kirim ulang', () => {});",
+                  "  pm.test.skip('Dilewati: trip belum dibuat atau file belum dipilih', () => {});",
                   "} else {",
                   "  pm.test('Status code = 201', () => pm.response.to.have.status(201));",
                   "  pm.collectionVariables.set('photoGallery', 'true');",
@@ -9571,9 +9571,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 400 && json.errorCode === 'FILE_REQUIRED') {",
+                  "if (!pm.collectionVariables.get('tripId') || (pm.response.code === 400 && json.errorCode === 'FILE_REQUIRED')) {",
                   "  pm.collectionVariables.set('photoRundown', 'false');",
-                  "  pm.test.skip('File belum dipilih: buka tab Body, klik Select Files pada baris file, lalu kirim ulang', () => {});",
+                  "  pm.test.skip('Dilewati: trip belum dibuat atau file belum dipilih', () => {});",
                   "} else {",
                   "  pm.test('Status code = 201', () => pm.response.to.have.status(201));",
                   "  pm.collectionVariables.set('photoRundown', 'true');",
@@ -9635,12 +9635,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const ready = pm.collectionVariables.get('photoGallery') === 'true' && pm.collectionVariables.get('photoRundown') === 'true';",
+                  "const ready = pm.collectionVariables.get('tripId') && pm.collectionVariables.get('photoGallery') === 'true' && pm.collectionVariables.get('photoRundown') === 'true';",
                   "if (ready) {",
                   "  pm.test('Status code = 200', () => pm.response.to.have.status(200));",
                   "  const json = pm.response.json();",
                   "  pm.test('Status PUBLISHED', () => pm.expect(json.data.trip.status).to.eql('PUBLISHED'));",
-                  "  pm.collectionVariables.set('tripPublished', 'true');",
+                  "  pm.collectionVariables.set('tripPublished', pm.response.code === 200 ? 'true' : 'false');",
                   "} else { pm.collectionVariables.set('tripPublished', 'false'); pm.test.skip('Foto belum diunggah di 13.7 dan 13.8', () => {}); }"
                 ]
               }
@@ -14121,16 +14121,21 @@
             }
           ],
           "request": {
-            "method": "DELETE",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/devices/fcm-postman-{{runId}}-abcdefghijklmnop",
+              "raw": "{{baseUrl}}/devices/unregister",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "devices",
-                "fcm-postman-{{runId}}-abcdefghijklmnop"
+                "unregister"
               ]
             },
             "description": "",
@@ -14143,6 +14148,15 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"fcm-postman-{{runId}}-abcdefghijklmnop\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -17241,7 +17255,7 @@
           }
         },
         {
-          "name": "17.30 Izin efektif saya (SUPERADMIN)",
+          "name": "17.30 Izin efektif saya (ADMIN)",
           "event": [
             {
               "listen": "test",
@@ -17252,7 +17266,7 @@
                   "pm.test('Waktu respons < 3000 ms', () => pm.expect(pm.response.responseTime).to.be.below(3000));",
                   "const json = pm.response.json();",
                   "pm.test('Format sukses: success=true & statusCode=200', () => { pm.expect(json.success).to.eql(true); pm.expect(json.statusCode).to.eql(200); });",
-                  "pm.test('Admin pertama = SUPERADMIN dengan role.manage', () => { pm.expect(json.data.roles).to.include('SUPERADMIN'); pm.expect(json.data.permissions).to.include('role.manage'); });"
+                  "pm.test('Admin pertama = ADMIN dengan role.manage', () => { pm.expect(json.data.roles).to.include('ADMIN'); pm.expect(json.data.permissions).to.include('role.manage'); });"
                 ]
               }
             }
@@ -17339,8 +17353,8 @@
                   "const json = pm.response.json();",
                   "pm.test('Format sukses: success=true & statusCode=200', () => { pm.expect(json.success).to.eql(true); pm.expect(json.statusCode).to.eql(200); });",
                   "const names = json.data.items.map(r => r.name);",
-                  "pm.test('4 role bawaan', () => pm.expect(names).to.include.members(['SUPERADMIN', 'ADMIN', 'BIRO', 'WISATAWAN']));",
-                  "pm.collectionVariables.set('roleSuperId', json.data.items.find(r => r.name === 'SUPERADMIN').id);",
+                  "pm.test('3 role bawaan', () => pm.expect(names).to.include.members(['ADMIN', 'BIRO', 'WISATAWAN']));",
+                  "pm.collectionVariables.set('roleSuperId', json.data.items.find(r => r.name === 'ADMIN').id);",
                   "pm.collectionVariables.set('roleBiroId', json.data.items.find(r => r.name === 'BIRO').id);"
                 ]
               }
@@ -17943,7 +17957,7 @@
                 "roles"
               ]
             },
-            "description": "Kelola role hanya untuk SUPERADMIN.",
+            "description": "Kelola role hanya untuk ADMIN.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"COBA_ROLE\",\n  \"baseRole\": \"ADMIN\"\n}",
@@ -18432,7 +18446,7 @@
           }
         },
         {
-          "name": "17.54 Izin SUPERADMIN tidak bisa diubah",
+          "name": "17.54 Izin ADMIN tidak bisa diubah",
           "event": [
             {
               "listen": "test",
@@ -18489,7 +18503,7 @@
           }
         },
         {
-          "name": "17.55 SUPERADMIN terakhir tidak bisa dicabut",
+          "name": "17.55 ADMIN terakhir tidak bisa dicabut",
           "event": [
             {
               "listen": "test",
@@ -18534,7 +18548,7 @@
           }
         },
         {
-          "name": "17.56 Audit log (SUPERADMIN)",
+          "name": "17.56 Audit log (ADMIN)",
           "event": [
             {
               "listen": "test",
