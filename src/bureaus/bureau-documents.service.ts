@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
@@ -17,6 +17,8 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { MAX_UPLOAD_BYTES } from '../common/constants/security.constant.js';
 import { detectFileType } from '../common/utils/file-type.util.js';
 import { compressImageBuffer } from '../common/utils/image-compress.util.js';
+import { assertSafePdfBuffer } from '../common/utils/pdf-security.util.js';
+import { BureauAiReviewService } from './bureau-ai-review.service.js';
 
 // Maksimal dokumen "LAINNYA" per Biro (jenis lain hanya satu: unggah ulang = menggantikan)
 const MAX_OTHER_DOCS = 5;
@@ -48,6 +50,7 @@ export class BureauDocumentsService {
     private readonly bureauRepository: Repository<Bureau>,
     private readonly dataSource: DataSource,
     private readonly config: ConfigService,
+    @Optional() private readonly aiReviewService?: BureauAiReviewService,
   ) {}
 
   // Folder privat dokumen. Di luar folder publik, hanya bisa dibuka lewat endpoint yang butuh login.
@@ -96,6 +99,10 @@ export class BureauDocumentsService {
       );
     }
 
+    if (detected.ext === 'pdf') {
+      assertSafePdfBuffer(file.buffer);
+    }
+
     // 1. Kompresi gambar SEBELUM transaksi DB (PDF dilewatkan utuh oleh compressImageBuffer)
     const inputMime = MIME_BY_EXT[`.${detected.ext}`] ?? 'application/octet-stream';
     const processed = await compressImageBuffer(file.buffer, inputMime, {
@@ -111,6 +118,7 @@ export class BureauDocumentsService {
     // 2. Kunci baris Bureau di dalam SATU transaksi (anti race condition dengan Admin verify / upload ganda)
     let saved: BureauDocument;
     let finalStatus: VerificationStatus;
+    let bureauId: string;
     try {
       const result = await this.dataSource.transaction(async (manager) => {
         const bureau = await manager.getRepository(Bureau).findOne({
@@ -161,11 +169,12 @@ export class BureauDocumentsService {
         await mkdir(this.docsDir, { recursive: true, mode: 0o700 });
         await writeFile(join(this.docsDir, fileName), processed.buffer, { mode: 0o600 });
 
-        return { doc, status: bureau.verificationStatus };
+        return { doc, status: bureau.verificationStatus, bureauId: bureau.id };
       });
 
       saved = result.doc;
       finalStatus = result.status;
+      bureauId = result.bureauId;
     } catch (error) {
       await this.deleteFileQuietly(fileName);
       throw error;
@@ -175,6 +184,9 @@ export class BureauDocumentsService {
     if (oldFilesToDelete.length > 0) {
       await Promise.all(oldFilesToDelete.map((name) => this.deleteFileQuietly(name)));
     }
+
+    // Jalankan pemeriksaan AI otomatis di background jika 3 dokumen wajib sudah lengkap
+    void this.aiReviewService?.triggerAutoReview(bureauId);
 
     return {
       message: 'Dokumen berhasil diunggah',
@@ -207,13 +219,19 @@ export class BureauDocumentsService {
       const removedFileName = basename(document.filePath);
       await docRepo.remove(document);
 
+      // Reset hasil AI review karena daftar dokumen berubah
+      bureau.aiReviewStatus = null;
+      bureau.aiReviewResult = null;
+      bureau.aiReviewedAt = null;
+
       if (bureau.verificationStatus === VerificationStatus.PENDING) {
         const remaining = await docRepo.count({ where: { bureauId: bureau.id } });
         if (remaining === 0) {
           bureau.verificationStatus = VerificationStatus.UNVERIFIED;
-          await manager.getRepository(Bureau).save(bureau);
         }
       }
+
+      await manager.getRepository(Bureau).save(bureau);
 
       return removedFileName;
     });

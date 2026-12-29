@@ -64,14 +64,29 @@ export class LensService {
   }
 
   private async matchDestination(label: string): Promise<Destination | null> {
-    const name = label.replace(/[_-]+/g, ' ').trim();
-    if (!name) return null;
-    return await this.dataSource
-      .getRepository(Destination)
+    // Jika model mengirim "Pegunungan/Gunung_Bromo_Jawa Timur", ambil segmen terakhirnya saja
+    const raw = (label.includes('/') ? label.split('/').pop() ?? '' : label).trim();
+    if (!raw) return null;
+
+    const repo = this.dataSource.getRepository(Destination);
+
+    // Prioritas 1: cocokkan persis ke kolom lens_class_name (case-insensitive)
+    const byClass = await repo
       .createQueryBuilder('d')
-      .where('d.name ILIKE :exact', { exact: escapeLike(name) })
-      .orWhere('d.name ILIKE :partial', { partial: `%${escapeLike(name)}%` })
-      .orderBy('LENGTH(d.name)', 'ASC')
+      .where('LOWER(d.lensClassName) = LOWER(:raw)', { raw })
+      .getOne();
+    if (byClass) return byClass;
+
+    // Prioritas 2: fallback ke nama destinasi yang dinormalisasi (tanpa underscore)
+    const normalized = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!normalized) return null;
+
+    return await repo
+      .createQueryBuilder('d')
+      .where('d.name ILIKE :exact', { exact: escapeLike(normalized) })
+      .orWhere('d.name ILIKE :partial', { partial: `%${escapeLike(normalized)}%` })
+      .orWhere(':normalized ILIKE \'%\' || d.name || \'%\'', { normalized })
+      .orderBy('LENGTH(d.name)', 'DESC')
       .getOne();
   }
 }

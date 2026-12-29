@@ -23,9 +23,29 @@ export interface AiWeatherDay {
   rainProbability?: number | null;
 }
 
+export interface AiBureauReviewItem {
+  docType: string;
+  readable: boolean;
+  matchesType: boolean;
+  extractedName: string | null;
+  extractedNumber: string | null;
+  notes: string;
+}
+
+export interface AiBureauReviewResult {
+  recommendation: 'LAYAK' | 'PERLU_CEK_MANUAL';
+  confidence: number;
+  summary: string;
+  missingRequiredDocs: string[];
+  issues: string[];
+  suggestedNote: string | null;
+  documents: AiBureauReviewItem[];
+}
+
 const CHAT_TIMEOUT_MS = 15_000;
 const LENS_TIMEOUT_MS = 20_000;
 const WEATHER_TIMEOUT_MS = 10_000;
+const AGENT_REVIEW_TIMEOUT_MS = 45_000;
 const VALID_WEATHER_CONDITIONS = new Set<string>(Object.values(WeatherCondition));
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -143,7 +163,59 @@ export class AiClientService implements OnModuleInit {
       this.logger.warn(`Prediksi cuaca ML gagal, memakai cadangan: ${(error as Error).message}`);
       return null;
     }
+
   }
+
+  async reviewBureauDocuments(input: {
+  bureau: {
+    companyName: string;
+    companyPhone: string;
+    address: string | null;
+    city: string | null;
+  };
+  documents: Array<{
+    docType: string;
+    fileName: string;
+    mime: string;
+    buffer: Buffer;
+  }>;
+}): Promise<AiBureauReviewResult> {
+  const form = new FormData();
+  form.append(
+    'metadata',
+    JSON.stringify({
+      bureau: input.bureau,
+      docTypes: input.documents.map((d) => d.docType),
+    }),
+  );
+
+  for (const doc of input.documents) {
+    form.append('files', new Blob([new Uint8Array(doc.buffer)], { type: doc.mime }), doc.fileName);
+  }
+
+  const response = await this.post('/agent/verify-bureau', form, {}, AGENT_REVIEW_TIMEOUT_MS);
+  const json = (await response.json().catch(() => null)) as Partial<AiBureauReviewResult> | null;
+
+  if (
+    !json ||
+    (json.recommendation !== 'LAYAK' && json.recommendation !== 'PERLU_CEK_MANUAL') ||
+    typeof json.summary !== 'string'
+  ) {
+    throw this.unavailable('Respons Agentic AI verifikasi biro tidak sesuai kontrak');
+  }
+
+  return {
+    recommendation: json.recommendation,
+    confidence: isFiniteNumber(json.confidence)
+      ? Math.max(0, Math.min(1, Math.round(json.confidence * 1000) / 1000))
+      : 0.5,
+    summary: json.summary.trim(),
+    missingRequiredDocs: Array.isArray(json.missingRequiredDocs) ? json.missingRequiredDocs.map(String) : [],
+    issues: Array.isArray(json.issues) ? json.issues.map(String) : [],
+    suggestedNote: typeof json.suggestedNote === 'string' && json.suggestedNote.trim() ? json.suggestedNote.trim() : null,
+    documents: Array.isArray(json.documents) ? json.documents : [],
+  };
+}
 
   private async post(path: string, body: string | FormData, headers: Record<string, string>, timeoutMs: number): Promise<Response> {
     if (!this.isConfigured) throw this.unavailable('AI_SERVICE_URL belum diatur');

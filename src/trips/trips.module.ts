@@ -3,10 +3,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TripsController } from './trips.controller.js';
 import { BureauTripsController } from './bureau-trips.controller.js';
 import { AdminTripsController } from './admin-trips.controller.js';
+import { PriceEstimatorController } from './price-estimator.controller.js'; // <-- BARU
 import { TripsService } from './trips.service.js';
 import { BureauTripsService } from './bureau-trips.service.js';
-import { BureauTripImagesService } from './bureau-trip-images.service.js'; // <-- BARU: import di sini
+import { BureauTripImagesService } from './bureau-trip-images.service.js';
 import { AdminTripsService } from './admin-trips.service.js';
+import { PriceEstimatorService } from './price-estimator.service.js'; // <-- BARU
 import { TripViewService } from './trip-view.service.js';
 import { RecommendationsService } from './recommendations.service.js';
 import { TripSeatsService } from './trip-seats.service.js';
@@ -29,12 +31,13 @@ import { WeatherModule } from '../weather/weather.module.js';
     RatingsModule,
     WeatherModule,
   ],
-  controllers: [TripsController, BureauTripsController, AdminTripsController],
+  controllers: [TripsController, BureauTripsController, AdminTripsController, PriceEstimatorController],
   providers: [
     TripsService,
     BureauTripsService,
-    BureauTripImagesService, 
+    BureauTripImagesService,
     AdminTripsService,
+    PriceEstimatorService,
     TripViewService,
     RecommendationsService,
     TripSeatsService,

@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode, 
   Param,
   ParseUUIDPipe,
   Patch,
+  Post, 
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -21,7 +23,6 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface.js';
 import { UserRole } from '../user/enums/user-role.enum.js';
 
-// Verifikasi Biro: hanya ADMIN
 @ApiTags('Admin: Verifikasi Biro')
 @ApiBearerAuth()
 @Controller('admin/bureaus')
@@ -31,7 +32,6 @@ import { UserRole } from '../user/enums/user-role.enum.js';
 export class AdminBureausController {
   constructor(private readonly adminBureausService: AdminBureausService) {}
 
-  // Contoh antrean verifikasi: GET /admin/bureaus?status=PENDING
   @ApiOperation({ summary: 'Daftar Biro (filter status, cari nama/email, paginasi)' })
   @Get()
   findAll(@Query() query: BureauQueryDto) {
@@ -44,7 +44,6 @@ export class AdminBureausController {
     return this.adminBureausService.findOne(id);
   }
 
-  // Body: { "status": "VERIFIED" } atau { "status": "REJECTED", "note": "NPWP buram" }
   @ApiOperation({ summary: 'Setujui (VERIFIED) atau tolak (REJECTED, wajib catatan) Biro berstatus PENDING' })
   @Patch(':id/verification')
   verify(
@@ -53,5 +52,12 @@ export class AdminBureausController {
     @Body() dto: VerifyBureauDto,
   ) {
     return this.adminBureausService.verify(id, admin.sub, dto);
+  }
+
+  @ApiOperation({ summary: 'Agentic AI: cek otomatis dokumen Biro (hasil: LAYAK atau PERLU_CEK_MANUAL)' })
+  @Post(':id/ai-review')
+  @HttpCode(200)
+  aiReview(@Param('id', ParseUUIDPipe) id: string) {
+    return this.adminBureausService.aiReview(id);
   }
 }

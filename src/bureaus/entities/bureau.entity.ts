@@ -14,6 +14,7 @@ import {
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity.js';
 import { VerificationStatus } from '../enums/verification-status.enum.js';
+import type { AiBureauReviewResult } from '../../ai/ai-client.service.js';
 
 @Entity({ name: 'bureaus' })
 @Index('IDX_bureaus_verification_status', ['verificationStatus'])
@@ -76,6 +77,16 @@ export class Bureau {
 
   @Column({ name: 'verified_at', type: 'timestamptz', nullable: true })
   verifiedAt: Date | null;
+
+  // Hasil pemeriksaan otomatis Agentic AI (PROCESSING | LAYAK | PERLU_CEK_MANUAL | FAILED)
+  @Column({ name: 'ai_review_status', type: 'varchar', length: 20, nullable: true })
+  aiReviewStatus: 'PROCESSING' | 'LAYAK' | 'PERLU_CEK_MANUAL' | 'FAILED' | null;
+
+  @Column({ name: 'ai_review_result', type: 'jsonb', nullable: true })
+  aiReviewResult: AiBureauReviewResult | null;
+
+  @Column({ name: 'ai_reviewed_at', type: 'timestamptz', nullable: true })
+  aiReviewedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Bureau } from './entities/bureau.entity.js';
@@ -12,6 +12,7 @@ import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
+import { BureauAiReviewService } from './bureau-ai-review.service.js';
 
 // Verifikasi Biro oleh Admin (FR-D02, BR-07)
 @Injectable()
@@ -22,6 +23,7 @@ export class AdminBureausService {
     private readonly documentsService: BureauDocumentsService,
     private readonly notificationsService: NotificationsService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly aiReviewService?: BureauAiReviewService,
   ) {}
 
   // Daftar Biro. Untuk antrean PENDING, yang paling lama menunggu tampil paling atas.
@@ -141,4 +143,15 @@ export class AdminBureausService {
       },
     };
   }
+
+  async aiReview(id: string) {
+  if (!this.aiReviewService) {
+    throw new AppException(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      ErrorCode.SERVICE_UNAVAILABLE,
+      'Layanan AI verifikasi dokumen belum diaktifkan',
+    );
+  }
+  return await this.aiReviewService.runAndSave(id);
+}
 }

@@ -1,0 +1,1644 @@
+{
+  "tarif": {
+    "Bali": {
+      "Bus Medium": [
+        17000000,
+        35
+      ],
+      "Big Bus": [
+        22500000,
+        50
+      ],
+      "Hiace": [
+        14500000,
+        14
+      ],
+      "Bus Legrest": [
+        25000000,
+        32
+      ]
+    },
+    "Jawa Timur": {
+      "Bus Medium": [
+        8000000,
+        35
+      ],
+      "Big Bus": [
+        10000000,
+        50
+      ],
+      "Hiace": [
+        6500000,
+        14
+      ],
+      "Bus Legrest": [
+        11500000,
+        32
+      ]
+    },
+    "Banten": {
+      "Bus Medium": [
+        7500000,
+        35
+      ],
+      "Big Bus": [
+        9500000,
+        50
+      ],
+      "Hiace": [
+        6000000,
+        14
+      ],
+      "Bus Legrest": [
+        11000000,
+        32
+      ]
+    },
+    "DKI Jakarta": {
+      "Bus Medium": [
+        7000000,
+        35
+      ],
+      "Big Bus": [
+        9000000,
+        50
+      ],
+      "Hiace": [
+        5500000,
+        14
+      ],
+      "Bus Legrest": [
+        10500000,
+        32
+      ]
+    },
+    "Jawa Barat": {
+      "Bus Medium": [
+        6500000,
+        35
+      ],
+      "Big Bus": [
+        8500000,
+        50
+      ],
+      "Hiace": [
+        5000000,
+        14
+      ],
+      "Bus Legrest": [
+        10000000,
+        32
+      ]
+    },
+    "DI Yogyakarta": {
+      "Bus Medium": [
+        6500000,
+        35
+      ],
+      "Big Bus": [
+        8500000,
+        50
+      ],
+      "Hiace": [
+        5000000,
+        14
+      ],
+      "Bus Legrest": [
+        10000000,
+        32
+      ]
+    },
+    "Jawa Tengah": {
+      "Bus Medium": [
+        5000000,
+        35
+      ],
+      "Big Bus": [
+        7000000,
+        50
+      ],
+      "Hiace": [
+        3000000,
+        14
+      ],
+      "Bus Legrest": [
+        8000000,
+        32
+      ]
+    }
+  },
+  "destinasi": [
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Saloka Theme Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 155000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Dusun Semilir",
+      "kategori": "Taman Hiburan",
+      "tiket": 45000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Cimory Semarang",
+      "kategori": "Taman Hiburan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Taman Celosia",
+      "kategori": "Taman Hiburan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Eling Bening",
+      "kategori": "Taman Hiburan",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Zoo Semarang",
+      "kategori": "Taman Hiburan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "The Kopeng Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Grand Maerakaca",
+      "kategori": "Taman Hiburan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Ngrembel Asri",
+      "kategori": "Taman Hiburan",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Kampung Wisata Taman Lele",
+      "kategori": "Taman Hiburan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Kampoeng Rawa",
+      "kategori": "Taman Hiburan",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Hortimart Agro Center",
+      "kategori": "Taman Hiburan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Dairyland On The Valley",
+      "kategori": "Taman Hiburan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Taman Kelinci",
+      "kategori": "Taman Hiburan",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Pinusia Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Boemisora",
+      "kategori": "Alam Bebas",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Ayanaz Gedongsongo",
+      "kategori": "Taman Hiburan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Sunrise Hill Gedongsongo",
+      "kategori": "Taman Hiburan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Vanaprastha Gedong Songo Park",
+      "kategori": "Alam Bebas",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Pesanggrahan Watu Gunung",
+      "kategori": "Taman Hiburan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Kampoeng Wisata Banyumili",
+      "kategori": "Taman Hiburan",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Merbabu Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Taman Bunga Axelia",
+      "kategori": "Taman Hiburan",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Kota Lama",
+      "kategori": "Budaya",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Semarang",
+      "destinasi": "Umbul Sidomukti",
+      "kategori": "Taman Hiburan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Sleman",
+      "destinasi": "Candi Prambanan",
+      "kategori": "Budaya",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Sleman",
+      "destinasi": "Tebing Breksi",
+      "kategori": "Alam Bebas",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Sleman",
+      "destinasi": "Candi Ijo",
+      "kategori": "Budaya",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Sleman",
+      "destinasi": "Lavatour Merapi",
+      "kategori": "Pegunungan",
+      "tiket": 175000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Sleman",
+      "destinasi": "Merapi Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Sleman",
+      "destinasi": "Kaliurang",
+      "kategori": "Pegunungan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Yogyakarta",
+      "destinasi": "Malioboro, Tugu Jogja, Titik Nol",
+      "kategori": "Landmark",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Yogyakarta",
+      "destinasi": "Gembira Loka Zoo",
+      "kategori": "Taman Hiburan",
+      "tiket": 85000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Yogyakarta",
+      "destinasi": "Taman Pintar",
+      "kategori": "Taman Hiburan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Bantul",
+      "destinasi": "Pantai Parangtritis",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Bantul",
+      "destinasi": "HeHa Sky View",
+      "kategori": "Taman Hiburan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Gunungkidul",
+      "destinasi": "Pantai Drini",
+      "kategori": "Pantai",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Gunungkidul",
+      "destinasi": "Pantai Indrayanti",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Gunungkidul",
+      "destinasi": "Pantai Baron",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Gunungkidul",
+      "destinasi": "Goa Pindul",
+      "kategori": "Alam Bebas",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Magelang",
+      "destinasi": "Candi Borobudur",
+      "kategori": "Budaya",
+      "tiket": 180000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Magelang",
+      "destinasi": "Nepal Van Java",
+      "kategori": "Pegunungan",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung",
+      "destinasi": "Kawah Putih",
+      "kategori": "Alam Bebas",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung",
+      "destinasi": "Ranca Upas",
+      "kategori": "Alam Bebas",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung",
+      "destinasi": "Situ Patenggang",
+      "kategori": "Alam Bebas",
+      "tiket": 75000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung",
+      "destinasi": "Bukit Moko",
+      "kategori": "Pegunungan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung",
+      "destinasi": "Tebing Keraton",
+      "kategori": "Alam Bebas",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung Barat",
+      "destinasi": "The Great Asia Africa",
+      "kategori": "Taman Hiburan",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung Barat",
+      "destinasi": "Stone Garden Citatah",
+      "kategori": "Alam Bebas",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung Barat",
+      "destinasi": "Orchid Forest Cikole",
+      "kategori": "Alam Bebas",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bandung Barat",
+      "destinasi": "Farmhouse Lembang",
+      "kategori": "Taman Hiburan",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Subang",
+      "destinasi": "Gunung Tangkuban Parahu",
+      "kategori": "Pegunungan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bogor",
+      "destinasi": "Taman Safari Indonesia",
+      "kategori": "Taman Hiburan",
+      "tiket": 280000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Bogor",
+      "destinasi": "Kebun Raya Bogor",
+      "kategori": "Alam Bebas",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Cianjur",
+      "destinasi": "Taman Bunga Nusantara",
+      "kategori": "Alam Bebas",
+      "tiket": 75000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Cianjur",
+      "destinasi": "Kebun Raya Cibodas",
+      "kategori": "Alam Bebas",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Cianjur",
+      "destinasi": "Gunung Padang",
+      "kategori": "Budaya",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Sukabumi",
+      "destinasi": "Pantai Pelabuhan Ratu",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Sukabumi",
+      "destinasi": "Geopark Ciletuh",
+      "kategori": "Alam Bebas",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Pangandaran",
+      "destinasi": "Pantai Pangandaran",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Pangandaran",
+      "destinasi": "Green Canyon",
+      "kategori": "Alam Bebas",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Pangandaran",
+      "destinasi": "Pantai Batu Hiu",
+      "kategori": "Pantai",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Garut",
+      "destinasi": "Gunung Papandayan",
+      "kategori": "Pegunungan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Garut",
+      "destinasi": "Situ Bagendit",
+      "kategori": "Alam Bebas",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Tasikmalaya",
+      "destinasi": "Gunung Galunggung",
+      "kategori": "Pegunungan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Cirebon",
+      "destinasi": "Keraton Kasepuhan",
+      "kategori": "Budaya",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Barat",
+      "kota/kabupaten": "Sumedang",
+      "destinasi": "Jans Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 100000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Gunungkidul",
+      "destinasi": "HeHa Ocean View",
+      "kategori": "Taman Hiburan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Kulon Progo",
+      "destinasi": "Kalibiru",
+      "kategori": "Alam Bebas",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Kulon Progo",
+      "destinasi": "Pule Payung",
+      "kategori": "Alam Bebas",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Kulon Progo",
+      "destinasi": "Pantai Glagah",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Kulon Progo",
+      "destinasi": "Waduk Sermo",
+      "kategori": "Alam Bebas",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Bantul",
+      "destinasi": "Hutan Pinus Mangunan",
+      "kategori": "Alam Bebas",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Gunungkidul",
+      "destinasi": "Pantai Timang",
+      "kategori": "Pantai",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DI Yogyakarta",
+      "kota/kabupaten": "Yogyakarta",
+      "destinasi": "Museum Benteng Vredeburg",
+      "kategori": "Budaya",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Wonosobo",
+      "destinasi": "Daratan Tinggi Dieng",
+      "kategori": "Pegunungan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Wonosobo",
+      "destinasi": "Telaga Warna",
+      "kategori": "Alam Bebas",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Banjarnegara",
+      "destinasi": "Candi Arjuna",
+      "kategori": "Budaya",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Banjarnegara",
+      "destinasi": "Kawah Sikidang",
+      "kategori": "Alam Bebas",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Kebumen",
+      "destinasi": "Pantai Menganti",
+      "kategori": "Pantai",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Tegal",
+      "destinasi": "Guci",
+      "kategori": "Pegunungan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Jepara",
+      "destinasi": "Karimunjawa",
+      "kategori": "Pantai",
+      "tiket": 500000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Banyumas",
+      "destinasi": "Baturaden",
+      "kategori": "Pegunungan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Tengah",
+      "kota/kabupaten": "Jepara",
+      "destinasi": "Pantai Kartini",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Pusat",
+      "destinasi": "Monumen Nasional (Monas)",
+      "kategori": "Landmark",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Pusat",
+      "destinasi": "Museum Nasional Indonesia",
+      "kategori": "Budaya",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Pusat",
+      "destinasi": "Masjid Istiqlal",
+      "kategori": "Budaya",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Pusat",
+      "destinasi": "Gereja Katedral",
+      "kategori": "Budaya",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Pusat",
+      "destinasi": "Taman Lapangan Banteng",
+      "kategori": "Alam Bebas",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Utara",
+      "destinasi": "Ancol Taman Impian",
+      "kategori": "Taman Hiburan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Utara",
+      "destinasi": "Dunia Fantasi Ancol",
+      "kategori": "Taman Hiburan",
+      "tiket": 400000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Utara",
+      "destinasi": "Sea World Ancol",
+      "kategori": "Taman Hiburan",
+      "tiket": 175000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Utara",
+      "destinasi": "Atlantis Water Adventure",
+      "kategori": "Taman Hiburan",
+      "tiket": 150000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Utara",
+      "destinasi": "Pantai Ancol",
+      "kategori": "Pantai",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Selatan",
+      "destinasi": "Taman Margasatwa Ragunan",
+      "kategori": "Taman Hiburan",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Selatan",
+      "destinasi": "Tebet Eco Park",
+      "kategori": "Alam Bebas",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Selatan",
+      "destinasi": "Setu Babakan",
+      "kategori": "Budaya",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Selatan",
+      "destinasi": "Taman Literasi Martha Tiahahu",
+      "kategori": "Alam Bebas",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Selatan",
+      "destinasi": "Kidzania Jakarta",
+      "kategori": "Taman Hiburan",
+      "tiket": 400000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Barat",
+      "destinasi": "Jakarta Old Town Tourist Area",
+      "kategori": "Budaya",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Barat",
+      "destinasi": "Museum Bank Indonesia",
+      "kategori": "Budaya",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Barat",
+      "destinasi": "Museum Wayang",
+      "kategori": "Budaya",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Barat",
+      "destinasi": "Museum Seni Rupa dan Keramik",
+      "kategori": "Budaya",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Barat",
+      "destinasi": "Pantjoran Chinatown PIK",
+      "kategori": "Budaya",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Timur",
+      "destinasi": "Taman Mini Indonesia Indah",
+      "kategori": "Budaya",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Timur",
+      "destinasi": "Museum Purna Bhakti Pertiwi",
+      "kategori": "Budaya",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Timur",
+      "destinasi": "Museum Indonesia",
+      "kategori": "Budaya",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Timur",
+      "destinasi": "SnowBay Waterpark",
+      "kategori": "Taman Hiburan",
+      "tiket": 190000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "DKI Jakarta",
+      "kota/kabupaten": "Jakarta Timur",
+      "destinasi": "Monumen Pancasila Sakti",
+      "kategori": "Budaya",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Pantai Anyer",
+      "kategori": "Pantai",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Pantai Karang Bolong",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Pantai Sambolo",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Pantai Florida",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Bukit Waruwangi",
+      "kategori": "Pegunungan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Gunung Pinang",
+      "kategori": "Pegunungan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Pulau Sangiang",
+      "kategori": "Pantai",
+      "tiket": 300000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Tanjung Lesung",
+      "kategori": "Pantai",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Pantai Carita",
+      "kategori": "Pantai",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Taman Nasional Ujung Kulon",
+      "kategori": "Alam Bebas",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Pulau Umang",
+      "kategori": "Pantai",
+      "tiket": 300000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Curug Putri",
+      "kategori": "Alam Bebas",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Gunung Karang",
+      "kategori": "Pegunungan",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Pandeglang",
+      "destinasi": "Pantai Tanjung Lesung",
+      "kategori": "Pantai",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Lebak",
+      "destinasi": "Pantai Sawarna",
+      "kategori": "Pantai",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Lebak",
+      "destinasi": "Pantai Tanjung Layar",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Lebak",
+      "destinasi": "Pantai Ciantir",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Lebak",
+      "destinasi": "Pantai Karang Bokor",
+      "kategori": "Pantai",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Lebak",
+      "destinasi": "Kampung Adat Baduy",
+      "kategori": "Budaya",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Lebak",
+      "destinasi": "Arung Jeram Sungai Ciberang",
+      "kategori": "Alam Bebas",
+      "tiket": 350000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Masjid Agung Banten",
+      "kategori": "Budaya",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Keraton Surosowan",
+      "kategori": "Budaya",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Serang",
+      "destinasi": "Benteng Speelwijk",
+      "kategori": "Budaya",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Cilegon",
+      "destinasi": "Pulau Merak Kecil",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Banten",
+      "kota/kabupaten": "Tangerang",
+      "destinasi": "Taman Potret",
+      "kategori": "Alam Bebas",
+      "tiket": 5000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Pantai Kuta",
+      "kategori": "Pantai",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Pantai Pandawa",
+      "kategori": "Pantai",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Pantai Melasti",
+      "kategori": "Pantai",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Pantai Dreamland",
+      "kategori": "Pantai",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Garuda Wisnu Kencana (GWK)",
+      "kategori": "Landmark",
+      "tiket": 150000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Pura Uluwatu",
+      "kategori": "Budaya",
+      "tiket": 60000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Waterbom Bali",
+      "kategori": "Taman Hiburan",
+      "tiket": 630000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Badung",
+      "destinasi": "Pantai Jimbaran",
+      "kategori": "Pantai",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Denpasar",
+      "destinasi": "Pantai Sanur",
+      "kategori": "Pantai",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Denpasar",
+      "destinasi": "Monumen Bajra Sandhi",
+      "kategori": "Landmark",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Denpasar",
+      "destinasi": "Pantai Matahari Terbit",
+      "kategori": "Pantai",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Ubud Monkey Forest",
+      "kategori": "Alam Bebas",
+      "tiket": 135000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Tegalalang Rice Terrace",
+      "kategori": "Alam Bebas",
+      "tiket": 75000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Bali Safari & Marine Park",
+      "kategori": "Taman Hiburan",
+      "tiket": 650000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Tegenungan Waterfall",
+      "kategori": "Alam Bebas",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Goa Gajah",
+      "kategori": "Budaya",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Tirta Empul",
+      "kategori": "Budaya",
+      "tiket": 80000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Gianyar",
+      "destinasi": "Bali Zoo",
+      "kategori": "Taman Hiburan",
+      "tiket": 400000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Bangli",
+      "destinasi": "Kintamani",
+      "kategori": "Pegunungan",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Bangli",
+      "destinasi": "Gunung Batur",
+      "kategori": "Pegunungan",
+      "tiket": 200000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Bangli",
+      "destinasi": "Danau Batur",
+      "kategori": "Alam Bebas",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Bangli",
+      "destinasi": "Desa Penglipuran",
+      "kategori": "Budaya",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Karangasem",
+      "destinasi": "Pura Besakih",
+      "kategori": "Budaya",
+      "tiket": 100000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Karangasem",
+      "destinasi": "Tirta Gangga",
+      "kategori": "Budaya",
+      "tiket": 50000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Karangasem",
+      "destinasi": "Taman Ujung",
+      "kategori": "Budaya",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Karangasem",
+      "destinasi": "Pantai Virgin",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Buleleng",
+      "destinasi": "Pantai Lovina",
+      "kategori": "Pantai",
+      "tiket": 150000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Buleleng",
+      "destinasi": "Air Terjun Sekumpul",
+      "kategori": "Alam Bebas",
+      "tiket": 250000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Klungkung",
+      "destinasi": "Nusa Penida",
+      "kategori": "Pantai",
+      "tiket": 600000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Bali",
+      "kota/kabupaten": "Tabanan",
+      "destinasi": "Tanah Lot",
+      "kategori": "Budaya",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Probolinggo",
+      "destinasi": "Gunung Bromo",
+      "kategori": "Pegunungan",
+      "tiket": 90000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Banyuwangi",
+      "destinasi": "Kawah Ijen",
+      "kategori": "Pegunungan",
+      "tiket": 40000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Lumajang",
+      "destinasi": "Air Terjun Tumpak Sewu",
+      "kategori": "Alam Bebas",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Kota Batu",
+      "destinasi": "Jatim Park1",
+      "kategori": "Taman Hiburan",
+      "tiket": 170000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Kota Batu",
+      "destinasi": "Jatim Park2",
+      "kategori": "Taman Hiburan",
+      "tiket": 200000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Kota Batu",
+      "destinasi": "Jatim Park3",
+      "kategori": "Taman Hiburan",
+      "tiket": 200000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Kota Batu",
+      "destinasi": "Museum Angkut",
+      "kategori": "Budaya",
+      "tiket": 115000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Pasuruan",
+      "destinasi": "Taman Safari Prigen",
+      "kategori": "Taman Hiburan",
+      "tiket": 150000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Situbondo",
+      "destinasi": "Taman Nasional Baluran",
+      "kategori": "Alam Bebas",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Malang",
+      "destinasi": "Pantai Balekambang",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Malang",
+      "destinasi": "Pantai Tiga Warna",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Malang",
+      "destinasi": "Pantai Goa Cina",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Banyuwangi",
+      "destinasi": "Pantai Pulau Merah",
+      "kategori": "Pantai",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Jember",
+      "destinasi": "Pantai Papuma",
+      "kategori": "Pantai",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Pacitan",
+      "destinasi": "Pantai Klayar",
+      "kategori": "Pantai",
+      "tiket": 20000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Pacitan",
+      "destinasi": "Goa Gong",
+      "kategori": "Alam Bebas",
+      "tiket": 25000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Magetan",
+      "destinasi": "Telaga Sarangan",
+      "kategori": "Alam Bebas",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Lumajang",
+      "destinasi": "Ranu Kumbolo",
+      "kategori": "Pegunungan",
+      "tiket": 30000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Probolinggo",
+      "destinasi": "Air Terjun Madakaripura",
+      "kategori": "Alam Bebas",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Lamongan",
+      "destinasi": "Wisata Bahari Lamongan",
+      "kategori": "Taman Hiburan",
+      "tiket": 115000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Kota Batu",
+      "destinasi": "Batu Night Spectacular (BNS)",
+      "kategori": "Taman Hiburan",
+      "tiket": 125000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Kediri",
+      "destinasi": "Simpang Lima Gumul",
+      "kategori": "Landmark",
+      "tiket": 10000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Blitar",
+      "destinasi": "Kampung Coklat",
+      "kategori": "Taman Hiburan",
+      "tiket": 35000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Surabaya",
+      "destinasi": "Monumen Tugu Pahlawan",
+      "kategori": "Landmark",
+      "tiket": 15000.0,
+      "status": "cocok"
+    },
+    {
+      "provinsi": "Jawa Timur",
+      "kota/kabupaten": "Probolinggo",
+      "destinasi": "Gili Ketapang",
+      "kategori": "Pantai",
+      "tiket": 130000.0,
+      "status": "cocok"
+    }
+  ]
+}

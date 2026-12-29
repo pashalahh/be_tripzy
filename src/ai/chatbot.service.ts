@@ -8,6 +8,8 @@ import { ChatbotMessageDto } from './dto/ai.dto.js';
 import { STATIC_REPLIES, detectLocalIntent } from './chatbot-fallback.js';
 import { RecommendationsService } from '../trips/recommendations.service.js';
 import { RecommendationQueryDto } from '../trips/dto/recommendation-query.dto.js';
+import { Destination } from '../destinations/entities/destination.entity.js'; // <-- BARU
+import { escapeLike } from '../common/utils/like.util.js'; // <-- BARU
 import { AppException } from '../common/exceptions/app.exception.js';
 import { ErrorCode } from '../common/constants/error-code.constant.js';
 
@@ -26,6 +28,13 @@ const sanitizePeople = (v: unknown): number | undefined => {
   return n >= 1 && n <= MAX_PEOPLE ? n : undefined;
 };
 
+// <-- BARU: helper pembersih teks provinsi / destinasi dari AI
+const sanitizeText = (v: unknown, maxLen = 80): string | undefined => {
+  if (typeof v !== 'string') return undefined;
+  const trimmed = v.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, maxLen) : undefined;
+};
+
 @Injectable()
 export class ChatbotService {
   private readonly logger = new Logger(ChatbotService.name);
@@ -39,7 +48,6 @@ export class ChatbotService {
   async message(userId: string, dto: ChatbotMessageDto) {
     const repo = this.dataSource.getRepository(ChatbotMessage);
 
-    // Jika melanjutkan sesi, pastikan sesi tersebut ada DAN milik pengguna ini (anti session hijacking)
     let sessionId: string;
     if (dto.sessionId) {
       const existing = await repo.findOne({
@@ -59,8 +67,12 @@ export class ChatbotService {
     let reply: string;
     let intent: string | null;
     let confidence: number | null;
+
+    // ======== BLOK YANG DIGANTI MULAI DARI SINI ========
     let budget: number | undefined;
     let people: number | undefined;
+    let province: string | undefined;
+    let destinationName: string | undefined;
     let source: 'ai' | 'fallback' = 'ai';
 
     try {
@@ -70,6 +82,8 @@ export class ChatbotService {
       confidence = result.confidence;
       budget = sanitizeBudget(result.entities?.budget);
       people = sanitizePeople(result.entities?.people);
+      province = sanitizeText(result.entities?.province);
+      destinationName = sanitizeText(result.entities?.destination);
     } catch (error) {
       if (!(error instanceof AppException)) throw error;
       source = 'fallback';
@@ -83,7 +97,14 @@ export class ChatbotService {
 
     let trips: Awaited<ReturnType<RecommendationsService['recommend']>>['items'] = [];
     if (intent === 'cari_trip') {
-      const query = Object.assign(new RecommendationQueryDto(), { budget, people: people ?? 1, limit: 3 });
+      const destinationId = destinationName ? await this.findDestinationId(destinationName) : undefined;
+      const query = Object.assign(new RecommendationQueryDto(), {
+        budget,
+        people: people ?? 1,
+        province: destinationId ? undefined : province,
+        destinationId,
+        limit: 3,
+      });
       trips = (await this.recommendations.recommend(query)).items;
       if (source === 'fallback') {
         reply =
@@ -92,6 +113,7 @@ export class ChatbotService {
             : 'Belum ada trip yang cocok dengan kriteria itu. Coba naikkan budget atau ubah jumlah orang.';
       }
     }
+    // ======== BLOK YANG DIGANTI BERAKHIR DI SINI ========
 
     await repo.save(
       repo.create({
@@ -107,7 +129,6 @@ export class ChatbotService {
     return { sessionId, reply, intent, confidence, source, trips };
   }
 
-  // Ambil 200 pesan TERBARU lalu urutkan kronologis (lama -> baru) untuk tampilan chat
   async history(userId: string, sessionId: string) {
     const rows = await this.dataSource.getRepository(ChatbotMessage).find({
       where: { userId, sessionId },
@@ -119,5 +140,18 @@ export class ChatbotService {
       sessionId,
       items: rows.map((m) => ({ id: m.id, sender: m.sender, message: m.message, intent: m.intent, createdAt: m.createdAt })),
     };
+  }
+
+  // <-- BARU: taruh di paling bawah sebelum kurung tutup class "}"
+  private async findDestinationId(name: string): Promise<string | undefined> {
+    const dest = await this.dataSource
+      .getRepository(Destination)
+      .createQueryBuilder('d')
+      .select('d.id')
+      .where('d.name ILIKE :exact', { exact: escapeLike(name) })
+      .orWhere('d.name ILIKE :partial', { partial: `%${escapeLike(name)}%` })
+      .orderBy('LENGTH(d.name)', 'ASC')
+      .getOne();
+    return dest?.id;
   }
 }

@@ -84,6 +84,8 @@ export class BureauDocumentsController {
   @Get('documents/:id/file')
   @Roles(UserRole.BIRO, UserRole.ADMIN)
   @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', 'sandbox')
   async download(@CurrentUser() user: JwtPayload, @Param('id', ParseUUIDPipe) id: string) {
     const file = await this.documentsService.getFileForDownload(id, user);
 

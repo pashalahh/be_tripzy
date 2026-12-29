@@ -9,6 +9,7 @@ import { Destination } from '../destinations/entities/destination.entity.js';
 import { VehicleType } from '../vehicle-types/entities/vehicle-type.entity.js';
 import { slugify } from '../common/utils/slug.util.js';
 import { RbacSeederService } from '../rbac/rbac-seeder.service.js';
+import { SEED_DESTINATIONS } from './destinations.data.js';
 
 // Berjalan otomatis setiap aplikasi start. Aman dijalankan berulang:
 // data yang sudah ada TIDAK dibuat dobel.
@@ -105,25 +106,42 @@ export class SeederService implements OnApplicationBootstrap {
   }
 
   private async seedDestinations() {
-    // Data contoh (koordinat perkiraan). Admin bisa menambah/mengubah lewat API.
-    const destinations = [
-      { name: 'Gunung Bromo', province: 'Jawa Timur', city: 'Probolinggo', latitude: -7.9425, longitude: 112.953, elevation: 2329 },
-      { name: 'Kawah Ijen', province: 'Jawa Timur', city: 'Banyuwangi', latitude: -8.0583, longitude: 114.2422, elevation: 2386 },
-      { name: 'Candi Borobudur', province: 'Jawa Tengah', city: 'Magelang', latitude: -7.6079, longitude: 110.2038, elevation: 265 },
-      { name: 'Dataran Tinggi Dieng', province: 'Jawa Tengah', city: 'Wonosobo', latitude: -7.2095, longitude: 109.9065, elevation: 2093 },
-      { name: 'Malioboro', province: 'DI Yogyakarta', city: 'Yogyakarta', latitude: -7.7926, longitude: 110.3658, elevation: 114 },
-      { name: 'Pantai Kuta', province: 'Bali', city: 'Badung', latitude: -8.7184, longitude: 115.1686, elevation: 5 },
-      { name: 'Pura Tanah Lot', province: 'Bali', city: 'Tabanan', latitude: -8.6212, longitude: 115.0868, elevation: 10 },
-    ];
+  let inserted = 0;
+  let updated = 0;
 
-    for (const destination of destinations) {
-      const exists = await this.destinationRepository.findOne({
-        where: { name: destination.name },
-        withDeleted: true,
-      });
-      if (exists) continue;
+  for (const item of SEED_DESTINATIONS) {
+    const exists = await this.destinationRepository.findOne({
+      where: item.lensClassName
+        ? [{ name: item.name }, { lensClassName: item.lensClassName }]
+        : { name: item.name },
+      withDeleted: true,
+    });
 
-      await this.destinationRepository.save(this.destinationRepository.create(destination));
+    if (exists) {
+      // Lengkapi metadata Lens & elevasi pada destinasi lama tanpa mengubah UUID atau merusak trip
+      let changed = false;
+      if (item.lensClassName && !exists.lensClassName) {
+        exists.lensClassName = item.lensClassName;
+        exists.isLensSupported = item.isLensSupported;
+        changed = true;
+      }
+      if (exists.elevation === null && item.elevation !== null) {
+        exists.elevation = item.elevation;
+        changed = true;
+      }
+      if (changed) {
+        await this.destinationRepository.save(exists);
+        updated += 1;
+      }
+      continue;
     }
+
+    await this.destinationRepository.save(this.destinationRepository.create(item));
+    inserted += 1;
   }
+
+  if (inserted > 0 || updated > 0) {
+    this.logger.log(`Seeder destinasi: ${inserted} ditambah, ${updated} dilengkapi metadata Lens`);
+  }
+}
 }
