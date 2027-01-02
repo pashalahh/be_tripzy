@@ -1,10 +1,13 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+﻿import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { Trip } from './entities/trip.entity.js';
 import { AdminTripQueryDto } from './dto/admin-trip-query.dto.js';
 import { HideTripDto } from './dto/hide-trip.dto.js';
 import { TripViewService } from './trip-view.service.js';
+import { tripPublicDetailKey } from './trips.service.js';
 import { Bureau } from '../bureaus/entities/bureau.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import {
@@ -16,6 +19,7 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { rethrowDbError } from '../common/utils/db-error.util.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
+import { safeCacheDel } from '../common/utils/cache.util.js';
 
 // Moderasi trip oleh ADMIN: lihat semua trip dan sembunyikan yang bermasalah (PRD FR-D04).
 @Injectable()
@@ -26,6 +30,7 @@ export class AdminTripsService {
     private readonly dataSource: DataSource,
     private readonly viewService: TripViewService,
     private readonly notificationsService: NotificationsService,
+    @Optional() @Inject(CACHE_MANAGER) private readonly cacheManager?: Cache,
   ) {}
 
   // Semua trip dari semua Biro, termasuk DRAFT, CANCELLED, dan yang sudah disembunyikan
@@ -34,7 +39,7 @@ export class AdminTripsService {
 
     const qb = this.tripRepository
       .createQueryBuilder('trip')
-      .withDeleted() // Biro/destinasi yang sudah dihapus tetap boleh terlihat oleh Admin
+      .withDeleted()
       .innerJoinAndSelect('trip.bureau', 'bureau')
       .innerJoinAndSelect('trip.destination', 'destination')
       .where('trip.deletedAt IS NULL')
@@ -64,6 +69,7 @@ export class AdminTripsService {
     return paginate(items, total, query.page, query.limit);
   }
 
+  // Detail satu trip untuk Admin (termasuk info moderasi)
   async findOne(id: string) {
     const trip = await this.tripRepository
       .createQueryBuilder('trip')
@@ -79,10 +85,7 @@ export class AdminTripsService {
     return await this.viewService.toDetail(trip, { moderation: true });
   }
 
-  // Menyembunyikan trip. Status trip (mis. PUBLISHED) TIDAK diubah, hanya ditandai tersembunyi,
-  // sehingga bisa dipulihkan persis seperti semula.
-  // Penandaan trip + notifikasi ke Biro disimpan dalam SATU transaksi: keduanya berhasil atau keduanya batal
-  // (tidak ada trip tersembunyi tanpa Biro tahu, dan tidak ada notifikasi untuk trip yang gagal disembunyikan).
+  // Menyembunyikan trip lalu menghapus cache detail publik di Redis agar langsung hilang dari wisatawan
   async hide(id: string, adminId: string, dto: HideTripDto) {
     try {
       await this.dataSource.transaction(async (manager) => {
@@ -115,10 +118,11 @@ export class AdminTripsService {
       return rethrowDbError(error);
     }
 
+    await safeCacheDel(this.cacheManager, tripPublicDetailKey(id));
     return { message: 'Trip disembunyikan', trip: await this.findOne(id) };
   }
 
-  // Memulihkan trip yang disembunyikan
+  // Memulihkan trip yang disembunyikan lalu menghapus cache detail publik di Redis
   async unhide(id: string) {
     try {
       await this.dataSource.transaction(async (manager) => {
@@ -151,6 +155,7 @@ export class AdminTripsService {
       return rethrowDbError(error);
     }
 
+    await safeCacheDel(this.cacheManager, tripPublicDetailKey(id));
     return { message: 'Trip ditampilkan kembali', trip: await this.findOne(id) };
   }
 
@@ -159,7 +164,6 @@ export class AdminTripsService {
     trip: Trip,
     content: { type: NotificationType; title: string; body: string },
   ) {
-    // Biro yang akunnya sudah dihapus tetap dicari (withDeleted); notifikasi hanya untuk yang ada
     const bureau = await manager
       .getRepository(Bureau)
       .findOne({ where: { id: trip.bureauId }, withDeleted: true });

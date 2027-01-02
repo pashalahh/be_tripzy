@@ -1,4 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+﻿import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, type SelectQueryBuilder } from 'typeorm';
 import { Trip } from './entities/trip.entity.js';
@@ -16,6 +18,11 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { paginate, toSkipTake } from '../common/utils/paginate.util.js';
 import { todayWib } from '../common/utils/wib-date.util.js';
+import { safeCacheGet, safeCacheSet, ttlWithJitter } from '../common/utils/cache.util.js';
+
+export const tripPublicDetailKey = (id: string) => `tripzy:trips:public:detail:${id}`;
+const TRIP_LIST_TTL_MS = 30_000; // 30 detik agar sisa kursi (seatsLeft) tetap segar
+const TRIP_DETAIL_TTL_MS = 60_000; // 60 detik
 
 // Trip untuk WISATAWAN: lihat daftar (cari, filter, urut) dan buka detail (PRD FR-W02, FR-W05).
 @Injectable()
@@ -27,17 +34,26 @@ export class TripsService {
     private readonly imageRepository: Repository<TripImage>,
     private readonly viewService: TripViewService,
     private readonly storage: TripImageStorageService,
+    @Optional() @Inject(CACHE_MANAGER) private readonly cacheManager?: Cache,
   ) {}
 
-  // ===================== DAFTAR =====================
+  // ===================== DAFTAR (Cache-Aside Redis) =====================
   async findAll(query: TripQueryDto) {
     this.assertRangesValid(query);
 
-    const qb = this.createPublicQuery(
-      [TripStatus.PUBLISHED], // daftar hanya memuat trip yang masih menerima pendaftar
-    ).innerJoinAndSelect('trip.destination', 'destination');
+    const today = todayWib();
+    const listCacheKey = this.buildListCacheKey(query, today);
+    const cached = await safeCacheGet<Awaited<ReturnType<typeof paginate>>>(
+      this.cacheManager,
+      listCacheKey,
+    );
+    if (cached) return cached;
 
-    // ---- cari: judul trip, nama destinasi, atau nama Biro ----
+    const qb = this.createPublicQuery([TripStatus.PUBLISHED]).innerJoinAndSelect(
+      'trip.destination',
+      'destination',
+    );
+
     if (query.search?.trim()) {
       qb.andWhere(
         `(trip.title ILIKE :search OR destination.name ILIKE :search OR bureau.companyName ILIKE :search)`,
@@ -45,7 +61,6 @@ export class TripsService {
       );
     }
 
-    // ---- filter ----
     if (query.destinationId) {
       qb.andWhere('trip.destinationId = :destinationId', { destinationId: query.destinationId });
     }
@@ -55,7 +70,6 @@ export class TripsService {
       });
     }
     if (query.categoryId) {
-      // EXISTS (bukan JOIN) agar trip tidak muncul dobel dan tidak merusak hitungan halaman
       qb.andWhere(
         `EXISTS (SELECT 1 FROM trip_categories tc
                  WHERE tc.trip_id = trip.id AND tc.category_id = :categoryId)`,
@@ -75,42 +89,51 @@ export class TripsService {
       qb.andWhere('trip.departureDate <= :dateTo', { dateTo: query.dateTo });
     }
     if (query.dateFrom || query.dateTo) {
-      qb.andWhere('trip.returnDate >= trip.departureDate'); // validasi logika tanggal
+      qb.andWhere('trip.returnDate >= trip.departureDate');
     }
 
-    // ---- hanya tampilkan trip yang masih menerima pendaftar ----
-    qb.andWhere('trip.registrationCloseDate >= :today', { today: todayWib() }) 
-    // ---- urut (id ikut diurutkan agar halaman tidak "melompat" saat nilai urut sama) ----
+    qb.andWhere('trip.registrationCloseDate >= :today', { today });
     this.applySort(qb, query.sort);
 
     const { skip, take } = toSkipTake(query);
     const [trips, total] = await qb.skip(skip).take(take).getManyAndCount();
 
-    return paginate(await this.viewService.toCards(trips), total, query.page, query.limit);
+    const result = paginate(await this.viewService.toCards(trips), total, query.page, query.limit);
+    await safeCacheSet(this.cacheManager, listCacheKey, result, ttlWithJitter(TRIP_LIST_TTL_MS, 5_000));
+    return result;
   }
 
-  // ===================== DETAIL =====================
-  // requester (Wisatawan) opsional: pemilik Trip Custom boleh melihat Trip Custom miliknya sendiri
+  // ===================== DETAIL (Cache-Aside khusus Trip Publik) =====================
+  // Trip Custom bersifat privat: TIDAK PERNAH disimpan ke cache publik agar tidak bocor antar-user
   async findOne(id: string, requester?: JwtPayload) {
-    const trip = await this.createPublicQuery(PUBLIC_DETAIL_STATUSES, requester?.role === UserRole.WISATAWAN ? requester.sub : undefined)
+    const cacheKey = tripPublicDetailKey(id);
+    const cached = await safeCacheGet<Awaited<ReturnType<TripViewService['toDetail']>>>(
+      this.cacheManager,
+      cacheKey,
+    );
+    if (cached) return cached;
+
+    const trip = await this.createPublicQuery(
+      PUBLIC_DETAIL_STATUSES,
+      requester?.role === UserRole.WISATAWAN ? requester.sub : undefined,
+    )
       .innerJoinAndSelect('trip.destination', 'destination')
       .innerJoinAndSelect('trip.vehicleType', 'vehicleType')
       .andWhere('trip.id = :id', { id })
       .getOne();
 
-    // Trip yang disembunyikan / belum terbit / milik Biro tak terverifikasi dibuat tampak "tidak ada"
     if (!trip) {
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Trip tidak ditemukan');
     }
 
-    return await this.viewService.toDetail(trip);
+    const detail = await this.viewService.toDetail(trip);
+    if (!trip.isCustom) {
+      await safeCacheSet(this.cacheManager, cacheKey, detail, ttlWithJitter(TRIP_DETAIL_TTL_MS, 10_000));
+    }
+    return detail;
   }
 
   // ===================== FILE FOTO =====================
-  // Dibuka semua role yang sudah login, TETAPI hanya foto dari trip yang memang boleh dilihat:
-  //   - Admin: semua
-  //   - Biro: semua foto tripnya sendiri (termasuk DRAFT), selain itu aturan publik
-  //   - Wisatawan: hanya trip publik (PUBLISHED/CLOSED, tidak disembunyikan, Biro terverifikasi dan aktif)
   async getImageFile(tripId: string, imageId: string, requester: JwtPayload) {
     const image = await this.imageRepository.findOne({
       where: { id: imageId, tripId },
@@ -125,18 +148,33 @@ export class TripsService {
     return await this.storage.resolveFile(image.imagePath);
   }
 
-  // ===================== bantu =====================
-  // Aturan "trip boleh dilihat publik" - SATU tempat untuk daftar dan detail.
-  // (BR-12: Biro nonaktif / dihapus => tripnya tak tampil. BR-07: hanya Biro VERIFIED.)
-  // ownerUserId (opsional): selain trip publik, sertakan Trip Custom milik user itu
+  // Membuat kunci cache unik berdasarkan kombinasi filter, sort, paginasi, dan tanggal hari ini
+  private buildListCacheKey(query: TripQueryDto, today: string): string {
+    const normalized = {
+      d: today,
+      p: query.page,
+      l: query.limit,
+      s: query.sort,
+      q: query.search?.trim().toLowerCase() || '',
+      dest: query.destinationId || '',
+      prov: query.province?.trim().toLowerCase() || '',
+      cat: query.categoryId || '',
+      min: query.minPrice ?? '',
+      max: query.maxPrice ?? '',
+      from: query.dateFrom || '',
+      to: query.dateTo || '',
+    };
+    return `tripzy:trips:public:list:${JSON.stringify(normalized)}`;
+  }
+
+  // Aturan "trip boleh dilihat publik" - SATU tempat untuk daftar dan detail
   private createPublicQuery(statuses: TripStatus[], ownerUserId?: string): SelectQueryBuilder<Trip> {
-    const qb = this.tripRepository
+    return this.tripRepository
       .createQueryBuilder('trip')
       .innerJoinAndSelect('trip.bureau', 'bureau')
       .innerJoin('bureau.user', 'bureauUser')
       .where('trip.status IN (:...statuses)', { statuses })
       .andWhere('trip.isHidden = false')
-      // Trip Custom bersifat privat: hanya terlihat oleh pemiliknya
       .andWhere(
         ownerUserId ? '(trip.isCustom = false OR trip.ownerUserId = :ownerUserId)' : 'trip.isCustom = false',
         ownerUserId ? { ownerUserId } : {},
@@ -145,7 +183,6 @@ export class TripsService {
         verified: VerificationStatus.VERIFIED,
       })
       .andWhere('bureauUser.isActive = true');
-    return qb;
   }
 
   private applySort(qb: SelectQueryBuilder<Trip>, sort: TripSort) {

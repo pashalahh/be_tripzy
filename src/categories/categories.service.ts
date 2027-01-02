@@ -1,4 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Not, Repository } from 'typeorm';
 import { Category } from './entities/category.entity.js';
@@ -9,22 +11,42 @@ import { ErrorCode } from '../common/constants/error-code.constant.js';
 import { escapeLike } from '../common/utils/like.util.js';
 import { rethrowDbError } from '../common/utils/db-error.util.js';
 import { slugify } from '../common/utils/slug.util.js';
+import {
+  CACHE_NOT_FOUND,
+  safeCacheDel,
+  safeCacheGet,
+  safeCacheSet,
+  ttlWithJitter,
+} from '../common/utils/cache.util.js';
+
+const CATEGORY_ALL_KEY = 'tripzy:categories:all';
+const categoryDetailKey = (id: string) => `tripzy:categories:detail:${id}`;
+const CATEGORY_TTL_MS = 300_000; // 5 menit
+const NOT_FOUND_TTL_MS = 30_000; // 30 detik (anti Cache Penetration)
 
 @Injectable()
 export class CategoriesService {
   constructor(
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
+    // @Optional() agar unit test yang tidak mem-mock CACHE_MANAGER tetap berjalan normal
+    @Optional() @Inject(CACHE_MANAGER) private readonly cacheManager?: Cache,
   ) {}
 
-  // Mengambil seluruh kategori aktif yang diurutkan alfabetis untuk kebutuhan dropdown
+  // Mengambil seluruh kategori aktif secara alfabetis (pola Cache-Aside Redis)
   async findAll(): Promise<Category[]> {
-    return await this.categoryRepository.find({
+    const cached = await safeCacheGet<Category[]>(this.cacheManager, CATEGORY_ALL_KEY);
+    if (cached) return cached;
+
+    const categories = await this.categoryRepository.find({
       order: { name: 'ASC' },
     });
+
+    await safeCacheSet(this.cacheManager, CATEGORY_ALL_KEY, categories, ttlWithJitter(CATEGORY_TTL_MS));
+    return categories;
   }
 
-  // Membuat kategori baru beserta slug-nya setelah memastikan nama & slug unik dan valid
+  // Membuat kategori baru beserta slug-nya, lalu menghapus cache daftar (Active Invalidation)
   async simpanData(createCategoryDto: CreateCategoryDto): Promise<Category> {
     const slug = this.buildValidSlug(createCategoryDto.name);
     await this.pastikanNamaBelumDipakai(createCategoryDto.name, slug);
@@ -36,24 +58,35 @@ export class CategoriesService {
     });
 
     try {
-      return await this.categoryRepository.save(newCategory);
+      const saved = await this.categoryRepository.save(newCategory);
+      await safeCacheDel(this.cacheManager, CATEGORY_ALL_KEY, categoryDetailKey(saved.id));
+      return saved;
     } catch (error) {
       rethrowDbError(error);
     }
   }
 
-  // Mengambil satu kategori berdasarkan UUID; melempar 404 jika tidak ditemukan
+  // Mengambil satu kategori berdasarkan UUID (Cache-Aside + sentinel __NOT_FOUND__ anti Cache Penetration)
   async findOne(id: string): Promise<Category> {
-    const category = await this.categoryRepository.findOneBy({ id });
+    const cacheKey = categoryDetailKey(id);
+    const cached = await safeCacheGet<Category | string>(this.cacheManager, cacheKey);
 
+    if (cached === CACHE_NOT_FOUND) {
+      throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Kategori tidak ditemukan');
+    }
+    if (cached) return cached as Category;
+
+    const category = await this.categoryRepository.findOneBy({ id });
     if (!category) {
+      await safeCacheSet(this.cacheManager, cacheKey, CACHE_NOT_FOUND, NOT_FOUND_TTL_MS);
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Kategori tidak ditemukan');
     }
 
+    await safeCacheSet(this.cacheManager, cacheKey, category, ttlWithJitter(CATEGORY_TTL_MS));
     return category;
   }
 
-  // Memperbarui data kategori; slug hanya dibuat ulang jika nama ikut diubah
+  // Memperbarui data kategori, lalu menghapus cache daftar dan cache detail UUID-nya
   async updateData(id: string, updateCategoryDto: UpdateCategoryDto): Promise<Category> {
     const category = await this.findOne(id);
 
@@ -72,13 +105,15 @@ export class CategoriesService {
     });
 
     try {
-      return await this.categoryRepository.save(updatedCategory);
+      const saved = await this.categoryRepository.save(updatedCategory);
+      await safeCacheDel(this.cacheManager, CATEGORY_ALL_KEY, categoryDetailKey(id));
+      return saved;
     } catch (error) {
       rethrowDbError(error);
     }
   }
 
-  // Melakukan soft-delete kategori setelah memastikan tidak sedang dipakai oleh trip aktif
+  // Melakukan soft-delete kategori setelah cek relasi trip aktif, lalu hapus cache terkait
   async hapusData(id: string): Promise<{ message: string; deletedId: string }> {
     await this.findOne(id);
 
@@ -99,6 +134,7 @@ export class CategoriesService {
     }
 
     await this.categoryRepository.softDelete(id);
+    await safeCacheDel(this.cacheManager, CATEGORY_ALL_KEY, categoryDetailKey(id));
 
     return {
       message: 'Kategori berhasil dihapus',

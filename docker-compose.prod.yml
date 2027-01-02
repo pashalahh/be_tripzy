@@ -27,6 +27,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file: .env
     environment:
       # Nilai di sini MENIMPA .env: di dalam Docker, database dipanggil dengan nama service "db"
@@ -37,6 +39,8 @@ services:
       UPLOAD_PRIVATE_DIR: /app/storage/private
       FIREBASE_SERVICE_ACCOUNT_PATH: /app/secrets/firebase-key.json
       TRUST_PROXY_HOPS: 1
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     # Tidak ada "ports:" -> hanya nginx yang boleh menjangkau API (api:3000 di jaringan internal)
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
@@ -81,6 +85,25 @@ services:
     ports:
       - "127.0.0.1:8282:8080"
 
+  redis:
+    image: redis:7-alpine
+    container_name: tripzy_redis
+    restart: always
+    command: >
+      redis-server --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    mem_limit: 192m   
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres_data:
   uploads_data:
+  redis_data:

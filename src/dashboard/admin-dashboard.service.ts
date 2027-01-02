@@ -1,11 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import type { Cache } from 'cache-manager';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../user/enums/user-role.enum.js';
 import { VerificationStatus } from '../bureaus/enums/verification-status.enum.js';
 import { TripStatus } from '../trips/enums/trip-status.enum.js';
 import { BookingStatus } from '../bookings/enums/booking.enums.js';
 import { DeliveryStatus } from '../notifications/enums/delivery.enums.js';
+import { safeCacheDel, safeCacheGet, safeCacheSet, ttlWithJitter } from '../common/utils/cache.util.js';
 
+const ADMIN_SUMMARY_CACHE_KEY = 'tripzy:dashboard:admin:summary';
 const SUMMARY_CACHE_TTL_MS = 30_000;
 const MAX_AUTO_REFUND_ATTEMPTS = 3;
 const TRIP_REQUEST_STATUSES = ['OPEN', 'AWARDED', 'EXPIRED', 'CANCELLED'] as const;
@@ -30,28 +34,39 @@ interface BookingMetricsRow {
   refund_refunded: number;
 }
 
-// Ringkasan angka untuk beranda Admin (FR-D01). Read-only dengan cache singkat 30 detik.
+type AdminSummaryData = Awaited<ReturnType<AdminDashboardService['computeSummary']>>;
+
+// Ringkasan angka untuk beranda Admin (FR-D01). Read-only dengan Redis cache 30 detik.
 @Injectable()
 export class AdminDashboardService {
   private readonly logger = new Logger(AdminDashboardService.name);
-  private cachedSummary: { data: Awaited<ReturnType<AdminDashboardService['computeSummary']>>; expiresAt: number } | null = null;
-  private inFlightSummary: Promise<Awaited<ReturnType<AdminDashboardService['computeSummary']>>> | null = null;
+  private inFlightSummary: Promise<AdminSummaryData> | null = null;
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    // @Optional() agar unit test lama yang tidak mem-mock CACHE_MANAGER tetap berjalan lancar
+    @Optional() @Inject(CACHE_MANAGER) private readonly cacheManager?: Cache,
+  ) {}
 
-  // Mengembalikan ringkasan dashboard Admin; memakai cache 30 detik + deduplikasi request paralel
-  // agar refresh massal tidak membebani connection pool PostgreSQL
-  async summary(forceRefresh = false) {
-    if (!forceRefresh && this.cachedSummary && Date.now() < this.cachedSummary.expiresAt) {
-      return this.cachedSummary.data;
-    }
-    if (!forceRefresh && this.inFlightSummary) {
-      return this.inFlightSummary;
+  // Mengembalikan ringkasan dashboard Admin menggunakan pola Cache-Aside (Redis) + deduplikasi request paralel
+  async summary(forceRefresh = false): Promise<AdminSummaryData> {
+    if (!forceRefresh) {
+      const cached = await safeCacheGet<AdminSummaryData>(this.cacheManager, ADMIN_SUMMARY_CACHE_KEY);
+      if (cached) return cached;
+
+      if (this.inFlightSummary) {
+        return this.inFlightSummary;
+      }
     }
 
     const promise = this.computeSummary()
-      .then((data) => {
-        this.cachedSummary = { data, expiresAt: Date.now() + SUMMARY_CACHE_TTL_MS };
+      .then(async (data) => {
+        await safeCacheSet(
+          this.cacheManager,
+          ADMIN_SUMMARY_CACHE_KEY,
+          data,
+          ttlWithJitter(SUMMARY_CACHE_TTL_MS, 5_000),
+        );
         return data;
       })
       .finally(() => {
@@ -62,9 +77,9 @@ export class AdminDashboardService {
     return promise;
   }
 
-  // Menghapus cache ringkasan secara manual (berguna untuk unit test atau invalidasi paksa)
-  clearCache(): void {
-    this.cachedSummary = null;
+  // Menghapus cache ringkasan dashboard di Redis secara manual (Active Invalidation / untuk unit test)
+  async clearCache(): Promise<void> {
+    await safeCacheDel(this.cacheManager, ADMIN_SUMMARY_CACHE_KEY);
   }
 
   // Menjalankan query agregasi utama (pengguna, biro, trip, booking, omzet, refund) + metrik tambahan
@@ -78,7 +93,6 @@ export class AdminDashboardService {
       ),
       q<{ k: string; c: number }>(`SELECT status AS k, COUNT(*)::int AS c FROM trips WHERE deleted_at IS NULL GROUP BY status`),
       q<{ k: string; c: number }>(`SELECT status AS k, COUNT(*)::int AS c FROM bookings WHERE deleted_at IS NULL GROUP BY status`),
-      // Gabungkan omzet PAID, refund PENDING, dan status otomasi refund dalam 1 kali scan tabel bookings
       q<BookingMetricsRow>(
         `SELECT COALESCE(SUM(total_amount) FILTER (WHERE status = 'PAID'), 0) AS paid_amount,
                 COALESCE(SUM(participant_count) FILTER (WHERE status = 'PAID'), 0)::int AS paid_participants,
@@ -119,8 +133,7 @@ export class AdminDashboardService {
     };
   }
 
-  // Mengambil angka fitur lanjutan (rating, request trip, penawaran, pengiriman notifikasi).
-  // Setiap query diisolasi dengan Promise.allSettled sehingga kegagalan salah satunya tidak merusak summary utama.
+  // Mengambil angka fitur lanjutan (rating, request trip, penawaran, pengiriman notifikasi) secara terisolasi
   private async extra() {
     const safeQuery = async <T>(label: string, sql: string): Promise<T[]> => {
       try {

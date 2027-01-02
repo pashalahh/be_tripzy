@@ -32,12 +32,16 @@ services:
     depends_on:
       postgres-db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file: .env
     environment:
       # Lokal = development. Di VM isi NODE_ENV=production di file .env
       NODE_ENV: ${NODE_ENV:-development}
       DB_HOST: postgres-db   # di dalam Docker, host = nama service, BUKAN localhost
       DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       UPLOAD_PRIVATE_DIR: /app/storage/private
       FIREBASE_SERVICE_ACCOUNT_PATH: /app/secrets/firebase-key.json
     ports:
@@ -84,6 +88,26 @@ services:
     ports:
       - "127.0.0.1:4040:4040"   # panel ngrok: melihat semua permintaan yang masuk
 
+  redis:
+    image: redis:7-alpine
+    container_name: tripzy_redis_container
+    restart: always
+    command: >
+      redis-server --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - tripzy_redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres_data_volume:
   uploads_data_volume:
+  tripzy_redisdata:

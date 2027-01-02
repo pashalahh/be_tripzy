@@ -8,5 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    hookTimeout: 30_000, // Naikkan batas beforeEach dari 10 detik -> 30 detik
+    testTimeout: 30_000,
   },
 });

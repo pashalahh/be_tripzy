@@ -30,6 +30,8 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { HealthModule } from './health/health.module.js';
 import { PASSWORD_REGEX } from './common/constants/regex.constant.js';
+import { CacheModule } from '@nestjs/cache-manager';
+import { createKeyv } from '@keyv/redis';
 
 @Module({
   imports: [
@@ -46,6 +48,11 @@ import { PASSWORD_REGEX } from './common/constants/regex.constant.js';
         DB_PASSWORD: Joi.string().required(),
         DB_DATABASE: Joi.string().required(),
         JWT_SECRET: Joi.string().min(32).required(),
+        // Redis Caching
+        REDIS_HOST: Joi.string().default('localhost'),
+        REDIS_PORT: Joi.number().default(6379),
+        REDIS_PASSWORD: Joi.string().required(),
+        REDIS_DEFAULT_TTL: Joi.number().integer().min(1000).default(60000),
         // Access token PENDEK. Perpanjangan lewat refresh token.
         JWT_EXPIRES_IN: Joi.string().default('15m'),
         REFRESH_TOKEN_DAYS: Joi.number().integer().min(1).max(365).default(30),
@@ -140,6 +147,23 @@ import { PASSWORD_REGEX } from './common/constants/regex.constant.js';
             : String(configService.get('DB_SYNCHRONIZE')) === 'true',
       }),
     }),
+
+  CacheModule.registerAsync({
+    isGlobal: true,
+    inject: [ConfigService],
+    useFactory: (config: ConfigService) => {
+      const host = config.get<string>('REDIS_HOST', 'localhost');
+      const port = Number(config.get<number>('REDIS_PORT', 6379));
+      const password = encodeURIComponent(config.getOrThrow<string>('REDIS_PASSWORD'));
+      const ttl = Number(config.get<number>('REDIS_DEFAULT_TTL', 60000));
+
+      return {
+        ttl,
+        stores: [createKeyv(`redis://:${password}@${host}:${port}`)],
+      };
+    },
+  }),
+
 
     RefreshTokensModule,
     LoginLogsModule,
